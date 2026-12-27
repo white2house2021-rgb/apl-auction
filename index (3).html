@@ -1,0 +1,1257 @@
+<!doctype html>
+<html lang="gu">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>APL 9 (2027) - લાઈવ ઓક્શન ડેશબોર્ડ</title>
+<!--
+  APL 9 (2027) લાઈવ ઓક્શન ડેશબોર્ડ — એક જ HTML ફાઇલ.
+  Google Sheet જોડાયેલી છે (નીચે SHEET_URL): પેજ ખૂલતાં જ અસલી
+  ખેલાડીઓ, 15 ટીમો, આઈકોન ખેલાડીઓ અને ફોટા આવશે.
+  Sheet fetch() થી નહીં, script-tag (JSONP) થી લોડ થાય છે — Google
+  fetch માટે CORS permission આપતું નથી, એટલે fetch વાળી રીત Netlify
+  અને file:// પર block થઈ જાય છે અને DEMO DATA દેખાય છે.
+  મોબાઈલ નંબરનો કૉલમ પેજ માંગતું જ નથી — ક્યાંય દેખાશે નહીં.
+  નિયમ: દરેક ટીમમાં ઓછામાં ઓછા 12, વધુમાં વધુ 15 ખેલાડી.
+  Sold/Unsold પરિણામ બ્રાઉઝરના localStorage માં સેવ થાય છે.
+  Sheet લોડ ન થાય તો DEMO DATA દેખાશે.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Vadodara:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#16365c; --navy2:#1d4a7a; --navy-dark:#0e2745;
+    --bg:#e8eef4; --card:#ffffff; --line:#d7e0ea;
+    --text:#1c2b3a; --muted:#5d7186;
+    --green:#1d9e4b; --green-bg:#e3f5e9;
+    --red:#d92d20; --red-bg:#fde8e5; --pink:#f9d7d2;
+    --orange:#e07b00; --orange-btn:#e8890c;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"Hind Vadodara","Noto Sans Gujarati","Segoe UI",system-ui,Roboto,Arial,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button,select,input{font:inherit}
+  button{cursor:pointer}
+  .wrap{max-width:1440px;margin:0 auto;padding:16px 18px 40px}
+
+  /* ---------- Header (navy bar) ---------- */
+  header{background:linear-gradient(180deg,var(--navy2),var(--navy));
+    color:#fff; box-shadow:0 2px 10px rgba(14,39,69,.25)}
+  .header-in{max-width:1440px;margin:0 auto;padding:14px 18px;
+    display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+  .header-in h1{margin:0;font-size:clamp(20px,2.6vw,28px);font-weight:700;line-height:1.25}
+  .header-sub{margin-top:2px;font-size:14px;color:#c9d9ea;font-weight:500}
+  .data-badge{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:999px;
+    font-size:12px;font-weight:600;background:rgba(255,255,255,.14);color:#dce9f5}
+  .data-badge.ok{background:rgba(29,158,75,.35);color:#d8ffe6}
+  .data-badge.warn{background:rgba(232,137,12,.4);color:#fff3df}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap}
+  .tab-btn{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:8px;
+    padding:10px 18px;font-size:16px;font-weight:600;min-height:44px}
+  .tab-btn:hover{background:rgba(255,255,255,.28)}
+  .tab-btn.active{background:#fff;color:var(--navy)}
+  .tab-btn:disabled{opacity:.6;cursor:wait}
+  .panel{display:none}
+  .panel.active{display:block}
+
+  /* ---------- Counter cards ---------- */
+  .counters{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0}
+  .counter{background:var(--card);border-radius:var(--radius);padding:14px 18px;
+    border-left:5px solid var(--navy);box-shadow:0 1px 4px rgba(22,54,92,.10)}
+  .counter span{display:block;color:var(--muted);font-size:15px;font-weight:600}
+  .counter b{display:block;font-size:34px;line-height:1.2;font-weight:700;color:var(--text)}
+  .counter.c-sold{border-left-color:var(--green)}
+  .counter.c-unsold{border-left-color:var(--red)}
+  .counter.c-pending{border-left-color:var(--orange)}
+
+  /* ---------- Cards ---------- */
+  .card{background:var(--card);border-radius:var(--radius);
+    box-shadow:0 1px 4px rgba(22,54,92,.10);padding:18px;margin-bottom:18px}
+  .card > h2{margin:0 0 14px;font-size:21px;font-weight:700;color:var(--navy);
+    padding-bottom:10px;border-bottom:1px solid var(--line)}
+  .card-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+    padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:14px}
+  .card-head h2{margin:0;font-size:21px;font-weight:700;color:var(--navy)}
+  .btn-navy{background:var(--navy);color:#fff;border:0;border-radius:8px;
+    padding:10px 20px;font-weight:600;font-size:16px;min-height:44px}
+  .btn-navy:hover{background:var(--navy2)}
+
+  /* ---------- Live form (4 numbered fields) ---------- */
+  .form-grid{display:grid;grid-template-columns:1.15fr 1.25fr 1fr 1.35fr;gap:18px;align-items:start}
+  .field label{display:block;font-weight:600;font-size:16px;margin-bottom:8px}
+  .field input,.field select{width:100%;border:1.5px solid #b9c9da;border-radius:8px;
+    padding:10px 12px;font-size:17px;background:#fff;color:var(--text);min-height:48px}
+  .field input:focus,.field select:focus{outline:2px solid var(--navy2);outline-offset:1px;border-color:var(--navy2)}
+  .num-row{display:flex;gap:8px}
+  .num-row input{flex:1;min-width:0;font-weight:700;font-size:19px}
+  .helper{margin-top:6px;color:var(--muted);font-size:14px;font-weight:500;min-height:20px}
+  .helper.warn{color:var(--red);font-weight:600}
+  .quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .quick button{background:#fff;border:1.5px solid #b9c9da;color:var(--navy);
+    border-radius:7px;padding:6px 14px;font-weight:600;font-size:15px;min-height:38px}
+  .quick button:hover{border-color:var(--navy);background:#eef4fa}
+  .actions{display:flex;gap:10px;flex-wrap:wrap}
+  .actions button{border:0;border-radius:8px;padding:12px 18px;font-size:17px;
+    font-weight:700;color:#fff;min-height:50px;flex:1 1 auto;white-space:nowrap}
+  .actions button:active{transform:scale(.98)}
+  .actions button:disabled{opacity:.45;cursor:not-allowed}
+  .btn-sold{background:var(--green)} .btn-sold:hover{background:#17853e}
+  .btn-unsold{background:var(--red)} .btn-unsold:hover{background:#b92418}
+  .btn-undo{background:var(--orange-btn)} .btn-undo:hover{background:#c97608}
+  .msg{margin-top:12px;min-height:24px;font-weight:600;color:var(--navy);font-size:16px}
+  .msg.err{color:var(--red)}
+  .form-foot{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:6px}
+  .link-btn{background:none;border:0;color:var(--muted);font-weight:600;
+    padding:6px 2px;text-decoration:underline;text-underline-offset:3px}
+  .link-btn:hover{color:var(--navy)}
+  .link-btn.danger:hover{color:var(--red)}
+
+  /* ---------- Stage ---------- */
+  .stage-flex{display:flex;gap:26px;align-items:stretch}
+  .photo-frame{flex:0 0 42%;max-width:560px;background:var(--navy-dark);
+    border-radius:12px;min-height:380px;display:flex;align-items:center;justify-content:center;
+    overflow:hidden}
+  .photo-frame img{width:100%;height:100%;max-height:520px;object-fit:contain;display:none}
+  .initials{width:170px;height:170px;border-radius:50%;background:var(--navy2);
+    border:3px solid #7fa8cc;display:flex;align-items:center;justify-content:center;
+    font-size:64px;font-weight:700;color:#fff}
+  .stage-info{flex:1;min-width:0;padding-top:18px}
+  .status-pill{display:inline-block;font-weight:700;letter-spacing:.05em;font-size:14px;
+    padding:5px 16px;border-radius:999px;background:#e3ebf3;color:var(--navy)}
+  .status-pill.sold{background:var(--green-bg);color:#11703a}
+  .status-pill.unsold{background:var(--pink);color:#a11d12}
+  .stage-info h3{margin:14px 0 8px;font-size:clamp(28px,3.6vw,44px);
+    line-height:1.25;font-weight:700;color:var(--navy)}
+  .stage-meta{font-size:19px;color:#33475e;font-weight:500}
+  .stage-note{margin-top:14px;font-size:19px;font-weight:700;color:var(--red);line-height:1.5}
+  .stage-note.ok{color:#11703a}
+  .stage-note.icon{color:var(--orange)}
+  .stage-nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+  .stage-nav button{background:#fff;border:1.5px solid #b9c9da;color:var(--navy);
+    border-radius:8px;padding:9px 16px;font-weight:600;min-height:42px}
+  .stage-nav button:hover{border-color:var(--navy);background:#eef4fa}
+
+  /* ---------- Tables ---------- */
+  table{width:100%;border-collapse:collapse;font-size:16px}
+  th{background:var(--navy);color:#fff;text-align:left;padding:11px 14px;font-weight:600}
+  td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  tbody tr:nth-child(even){background:#f4f8fc}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .st-sold{color:var(--green);font-weight:700}
+  .st-unsold{color:var(--red);font-weight:700}
+  .st-pending{color:var(--orange);font-weight:700}
+  .st-icon{color:var(--orange);font-weight:700}
+  .rebid-btn{background:var(--navy);color:#fff;border:0;border-radius:999px;
+    padding:8px 20px;font-weight:600;font-size:15px;min-height:40px;white-space:nowrap}
+  .rebid-btn:hover{background:var(--navy2)}
+  .empty{color:var(--muted);font-weight:500;padding:10px 2px}
+  .search-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .search-row input{flex:1 1 240px;border:1.5px solid #b9c9da;border-radius:8px;
+    padding:10px 12px;font-size:16px;min-height:46px}
+  .search-row select{flex:0 1 180px;border:1.5px solid #b9c9da;border-radius:8px;
+    padding:10px 12px;font-size:16px;min-height:46px;background:#fff}
+
+  /* ---------- Squads ---------- */
+  .squad-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .squad-card{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:#fff}
+  .squad-head{background:linear-gradient(180deg,var(--navy2),var(--navy));color:#fff;
+    display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 14px}
+  .squad-head h3{margin:0;font-size:18px;font-weight:700;line-height:1.3}
+  .squad-head .cnt{font-weight:700;font-size:17px;white-space:nowrap}
+  .squad-sub{display:flex;justify-content:space-between;gap:10px;padding:8px 14px;
+    background:#eef4fa;font-weight:600;font-size:15px;border-bottom:1px solid var(--line)}
+  .squad-min{padding:6px 14px;font-size:14px;font-weight:600;color:var(--muted);
+    border-bottom:1px solid var(--line)}
+  .squad-min.ok{color:#11703a}
+  .squad-min.warn{color:var(--red)}
+  .squad-list{list-style:none;margin:0;padding:4px 14px 10px;max-height:300px;overflow:auto}
+  .squad-list li{display:flex;gap:10px;align-items:baseline;padding:7px 0;
+    border-bottom:1px dashed var(--line)}
+  .squad-list li:last-child{border-bottom:0}
+  .sq-name{flex:1;font-weight:500;line-height:1.4}
+  .sq-name small{display:block;color:var(--muted);font-size:13px}
+  .sq-pts{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .sq-pts.icon{color:var(--orange)}
+
+  /* ---------- Viewer ---------- */
+  .vrow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;
+    border:1px solid var(--line);border-radius:8px;padding:11px 14px;margin-top:8px;background:#fbfdff}
+  .vrow .vno{color:var(--navy);font-weight:700}
+  .vrow .vname{font-weight:700}
+  .vrow .vmeta{color:var(--muted)}
+  .vrow .vresult{margin-left:auto;font-weight:700;color:var(--navy);text-align:right}
+  .count-line{color:var(--muted);font-weight:500;margin-top:10px}
+  footer{margin-top:8px;color:var(--muted);font-size:14px;text-align:center}
+
+  @media (max-width:1100px){
+    .form-grid{grid-template-columns:1fr 1fr}
+    .squad-grid{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (max-width:760px){
+    .wrap{padding:12px 12px 32px}
+    .counters{grid-template-columns:1fr 1fr;gap:10px}
+    .counter b{font-size:27px}
+    .form-grid{grid-template-columns:1fr}
+    .stage-flex{flex-direction:column;gap:16px}
+    .photo-frame{flex:none;max-width:none;min-height:300px}
+    .squad-grid{grid-template-columns:1fr}
+    .tab-btn{flex:1 1 auto;padding:10px 10px;font-size:15px}
+    .actions button{flex:1 1 30%;padding:12px 6px;font-size:16px}
+    .vrow .vresult{margin-left:0;text-align:left;flex:1 1 100%}
+    /* ટેબલ મોબાઈલમાં કાર્ડ જેવું — આડું સ્ક્રોલ નહીં */
+    table,thead,tbody,tr,th,td{display:block}
+    thead{display:none}
+    tr{border-bottom:1px solid var(--line);padding:8px 2px}
+    td{border:0;padding:5px 6px;display:flex;justify-content:space-between;gap:16px}
+    td::before{content:attr(data-label);color:var(--muted);font-weight:600;font-size:13px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-in">
+    <div>
+      <h1>🏏 APL 9 (2027) - લાઈવ ઓક્શન ડેશબોર્ડ</h1>
+      <div class="header-sub">શ્રી આંજણા યુવક મંડળ, નવસારી | 15 ટીમો | 1,00,000 પોઈન્ટ્સ/ટીમ | Max 15 ખેલાડી</div>
+      <span class="data-badge" id="dataBadge">Sheet લોડ થઈ રહી છે…</span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="ડેશબોર્ડ ટેબ">
+      <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="live">લાઈવ ઓક્શન</button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="squads">ટીમવાર યાદી (Squads)</button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="unsold">અનસોલ્ડ (Unsold)</button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="viewer">Viewer</button>
+      <button class="tab-btn" type="button" id="refreshBtn">🔄 Refresh</button>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- કાઉન્ટર કાર્ડ -->
+  <div class="counters">
+    <div class="counter"><span>કુલ ખેલાડીઓ</span><b id="cTotal">0</b></div>
+    <div class="counter c-sold"><span>વેચાયેલા (Sold)</span><b id="cSold">0</b></div>
+    <div class="counter c-unsold"><span>અનસોલ્ડ (Unsold)</span><b id="cUnsold">0</b></div>
+    <div class="counter c-pending"><span>બાકી (Pending)</span><b id="cPending">0</b></div>
+  </div>
+
+  <!-- ================= લાઈવ ઓક્શન ================= -->
+  <div class="panel active" id="panel-live">
+
+    <div class="card">
+      <div class="form-grid">
+        <div class="field">
+          <label for="stageNumberInput">૧. ચીઠ્ઠી / ખેલાડી નંબર</label>
+          <div class="num-row">
+            <input type="number" id="stageNumberInput" min="1" step="1" inputmode="numeric"
+              placeholder="નંબર" aria-label="ખેલાડી નંબર" />
+            <button class="btn-navy" id="stageGoBtn" type="button">શોધો</button>
+          </div>
+          <div class="helper" id="stageHint">Enter દબાવીને તરત શોધો</div>
+          <div class="quick" id="quickBtns"></div>
+        </div>
+
+        <div class="field">
+          <label for="teamSelect">૨. કઈ ટીમમાં ગયો? (Team)</label>
+          <select id="teamSelect"></select>
+          <div class="helper" id="teamHelper">—</div>
+        </div>
+
+        <div class="field">
+          <label for="bidInput">૩. બોલી પોઈન્ટ્સ (Sold Points)</label>
+          <input type="number" id="bidInput" min="0" step="100" inputmode="numeric" placeholder="દા.ત. 5000" />
+          <div class="helper">Icon માટે 0 રહેશે</div>
+        </div>
+
+        <div class="field">
+          <label>૪. એક્શન</label>
+          <div class="actions">
+            <button class="btn-sold" id="soldBtn" type="button">✅ સબમિટ (Sold)</button>
+            <button class="btn-unsold" id="unsoldBtn" type="button">❌ અનસોલ્ડ</button>
+            <button class="btn-undo" id="undoBtn" type="button">↩️ અનડુ</button>
+          </div>
+          <div class="helper" id="undoHelper">હજુ કોઈ ફેરફાર નથી</div>
+        </div>
+      </div>
+      <div class="msg" id="msg" role="status"></div>
+      <div class="form-foot">
+        <button class="link-btn" id="pendingBtn" type="button">ખેલાડીને ફરી Pending માં મૂકો</button>
+        <button class="link-btn" id="csvBtn" type="button">📥 Excel/CSV ડાઉનલોડ</button>
+        <button class="link-btn danger" id="resetBtn" type="button">Reset Auction</button>
+      </div>
+    </div>
+
+    <!-- લાઈવ ખેલાડી સ્ટેજ -->
+    <div class="card">
+      <h2>લાઈવ ખેલાડી સ્ટેજ</h2>
+      <div class="stage-flex">
+        <div class="photo-frame">
+          <img id="pPhoto" alt="ખેલાડીનો ફોટો" />
+          <div class="initials" id="pInitials">?</div>
+        </div>
+        <div class="stage-info">
+          <span class="status-pill" id="pStatus">…</span>
+          <h3 id="pName">લોડ થઈ રહ્યું છે…</h3>
+          <div class="stage-meta" id="pMeta">ગામ: — | રોલ: —</div>
+          <div class="stage-note" id="pNote"></div>
+          <div class="stage-nav">
+            <button id="prevBtn" type="button">← પહેલાનો</button>
+            <button id="nextPendingBtn" type="button">આગળનો Pending →</button>
+            <button id="nextBtn" type="button">આગળનો →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- તાજેતરની બોલીઓ -->
+    <div class="card">
+      <h2>તાજેતરની બોલીઓ (Recent Actions)</h2>
+      <table>
+        <thead><tr>
+          <th>#</th><th>ખેલાડીનું નામ</th><th>સ્ટેટસ</th><th>ટીમ</th><th class="num">પોઈન્ટ્સ</th>
+        </tr></thead>
+        <tbody id="recentBody"></tbody>
+      </table>
+    </div>
+
+    <!-- બધા ખેલાડીઓ (શોધ) -->
+    <div class="card">
+      <h2>બધા ખેલાડીઓ</h2>
+      <div class="search-row">
+        <input type="search" id="searchInput" placeholder="નંબર, નામ, ગામ કે રોલથી શોધો…" aria-label="ખેલાડી શોધો" />
+        <select id="filterSelect" aria-label="સ્ટેટસ ફિલ્ટર">
+          <option value="all">બધા</option>
+          <option value="pending">બાકી (Pending)</option>
+          <option value="sold">વેચાયેલા (Sold)</option>
+          <option value="unsold">અનસોલ્ડ (Unsold)</option>
+        </select>
+      </div>
+      <table>
+        <thead><tr>
+          <th>નંબર</th><th>ખેલાડીનું નામ</th><th>ગામ</th><th>રોલ</th>
+          <th>સ્ટેટસ</th><th>ટીમ</th><th class="num">પોઈન્ટ્સ</th><th>એક્શન</th>
+        </tr></thead>
+        <tbody id="playersBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ================= ટીમવાર યાદી (Squads) ================= -->
+  <div class="panel" id="panel-squads">
+    <div class="card">
+      <div class="card-head">
+        <h2>ટીમવાર ખરીદેલા ખેલાડીઓ (1,00,000 પોઈન્ટ્સ/ટીમ)</h2>
+        <button class="btn-navy" id="csvBtn2" type="button">📥 Excel/CSV ડાઉનલોડ</button>
+      </div>
+      <div class="squad-grid" id="squadsGrid"></div>
+    </div>
+  </div>
+
+  <!-- ================= અનસોલ્ડ (Unsold) ================= -->
+  <div class="panel" id="panel-unsold">
+    <div class="card">
+      <h2>અનસોલ્ડ ખેલાડીઓની યાદી (બીજી વાર બોલી લગાવવા માટે)</h2>
+      <table>
+        <thead><tr>
+          <th>નંબર</th><th>ખેલાડીનું નામ</th><th>ગામ</th><th>રોલ</th><th>એક્શન</th>
+        </tr></thead>
+        <tbody id="unsoldBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ================= Viewer (ફક્ત જોવા માટે) ================= -->
+  <div class="panel" id="panel-viewer">
+    <div class="card">
+      <h2>Viewer — લાઈવ પરિણામ</h2>
+      <div class="search-row">
+        <input type="search" id="viewerSearch"
+          placeholder="ખેલાડીનો નંબર કે નામ લખો — ટીમ અને પોઈન્ટ્સ દેખાશે…"
+          aria-label="ખેલાડી શોધો" />
+      </div>
+      <div id="viewerResults"></div>
+    </div>
+    <div class="card">
+      <h2>તાજેતરની બોલીઓ (Recent Actions)</h2>
+      <table>
+        <thead><tr>
+          <th>#</th><th>ખેલાડીનું નામ</th><th>સ્ટેટસ</th><th>ટીમ</th><th class="num">પોઈન્ટ્સ</th>
+        </tr></thead>
+        <tbody id="viewerRecentBody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>ટીમવાર યાદી (Squads)</h2>
+      <div class="squad-grid" id="viewerSquads"></div>
+    </div>
+  </div>
+
+  <footer>APL 9 (2027) — શ્રી આંજણા યુવક મંડળ, નવસારી</footer>
+</div>
+
+<script>
+/* =====================================================================
+   CONFIG — બધું અહીંથી બદલો
+   ===================================================================== */
+// Google Sheet ની લિંક — જોડાયેલી છે. Sheet "Anyone with the link"
+// પર હોવી જોઈએ. મોબાઈલ નંબરનો કૉલમ માંગવામાં જ આવતો નથી.
+var SHEET_URL = "https://docs.google.com/spreadsheets/d/1-Xhm4lN74X6MCHvW0l_UEKh0ehGybnbXCQTc1R_b4Gk/edit?usp=drivesdk";
+var SETTINGS = {
+  pursePerTeam: 100000,
+  basePrice: 1000,
+  minPlayersPerTeam: 12,
+  maxPlayersPerTeam: 15
+};
+var DEMO_TEAMS = ["Demo Team 1","Demo Team 2","Demo Team 3","Demo Team 4",
+  "Demo Team 5","Demo Team 6","Demo Team 7","Demo Team 8"];
+var DEMO_PLAYERS = [
+  {name:"Demo Player 1",village:"Demo Gaam",role:"Batsman"},
+  {name:"Demo Player 2",village:"Demo Gaam",role:"Bowler"},
+  {name:"Demo Player 3",village:"Demo Gaam",role:"All-Rounder"},
+  {name:"Demo Player 4",village:"Demo Gaam",role:"Wicket Keeper"},
+  {name:"Demo Player 5",village:"Demo Gaam",role:"Batsman"},
+  {name:"Demo Player 6",village:"Demo Gaam",role:"Bowler"},
+  {name:"Demo Player 7",village:"Demo Gaam",role:"All-Rounder"},
+  {name:"Demo Player 8",village:"Demo Gaam",role:"Batsman"},
+  {name:"Demo Player 9",village:"Demo Gaam",role:"Bowler"},
+  {name:"Demo Player 10",village:"Demo Gaam",role:"All-Rounder"},
+  {name:"Demo Player 11",village:"Demo Gaam",role:"Wicket Keeper"},
+  {name:"Demo Player 12",village:"Demo Gaam",role:"Batsman"}
+];
+
+/* ================= નીચે કોડ છે — બદલવાની જરૂર નથી ================= */
+var STORAGE_KEY = "apl-auction-state-v2";
+var DATA = { source:"loading", teams:[], players:[] };
+var state = { overrides:{}, current:0, currentKey:"", teamId:"",
+  bid:SETTINGS.basePrice, history:[], events:[] };
+var activeTab = "live";
+var loadingSheet = false;
+
+var $ = function(id){ return document.getElementById(id); };
+function fmt(n){ return Number(n||0).toLocaleString("en-IN"); }
+function esc(t){ return String(t==null?"":t).replace(/&/g,"&amp;")
+  .replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function normText(t){ return String(t==null?"":t).trim().replace(/\s+/g," ").toLowerCase(); }
+function makeKeys(players){
+  var seen={};
+  players.forEach(function(p){
+    var k=normText(p.name)+"|"+normText(p.village);
+    seen[k]=(seen[k]||0)+1;
+    p.key = seen[k]>1 ? k+"#"+seen[k] : k;
+  });
+}
+function resultOf(i){
+  var p=DATA.players[i];
+  if(!p) return {status:"pending",teamId:"",price:0};
+  return state.overrides[p.key] || p.base;
+}
+function teamById(id){
+  for(var i=0;i<DATA.teams.length;i++) if(DATA.teams[i].id===id) return DATA.teams[i];
+  return null;
+}
+function teamName(id){ var t=teamById(id); return t?t.name:""; }
+function isIconSold(i,r){
+  var p=DATA.players[i];
+  return !!(p && p.icon && r.status==="sold" && !Number(r.price));
+}
+function statusLabel(i,r){ return isIconSold(i,r) ? "ICON" : r.status.toUpperCase(); }
+function statusClass(i,r){
+  if(isIconSold(i,r)) return "st-icon";
+  return r.status==="sold" ? "st-sold" : r.status==="unsold" ? "st-unsold" : "st-pending";
+}
+function statusGuj(i,r){
+  if(isIconSold(i,r)) return "ICON";
+  return r.status==="sold" ? "Sold" : r.status==="unsold" ? "Unsold" : "Pending";
+}
+
+/* ટીમની સ્થિતિ + Max Bid (12 પૂરા કરવા base price reserve) */
+function teamStats(teamId){
+  var count=0, spent=0;
+  DATA.players.forEach(function(_,i){
+    var r=resultOf(i);
+    if(r.status==="sold" && r.teamId===teamId){ count++; spent+=Number(r.price)||0; }
+  });
+  var purse=SETTINGS.pursePerTeam-spent;
+  var needToMin=Math.max(0,SETTINGS.minPlayersPerTeam-count);
+  var reserve=SETTINGS.basePrice*Math.max(0,SETTINGS.minPlayersPerTeam-(count+1));
+  var maxBid=count>=SETTINGS.maxPlayersPerTeam ? 0 : Math.max(0,purse-reserve);
+  var minCost=needToMin*SETTINGS.basePrice;
+  return {count:count,spent:spent,purse:purse,needToMin:needToMin,reserve:reserve,
+    maxBid:maxBid,slotsLeft:SETTINGS.maxPlayersPerTeam-count,
+    canReachMin:purse>=minCost,minShortfall:Math.max(0,minCost-purse)};
+}
+function minLineText(st){
+  if(!st.canReachMin)
+    return "⚠ પર્સ ઓછું છે — 12 ખેલાડી પૂરા કરવા "+fmt(st.minShortfall)+" પોઈન્ટ્સ વધુ જોઈએ.";
+  if(st.needToMin>0)
+    return "ઓછામાં ઓછા 12 સુધી હજુ "+st.needToMin+" ખેલાડી જોઈએ.";
+  return "ઓછામાં ઓછા 12 પૂરા ✓"+(st.count>=SETTINGS.maxPlayersPerTeam?" · સ્ક્વોડ ફુલ (15)":"");
+}
+
+function save(){ try{ localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); }catch(e){} }
+function load(){
+  try{
+    var raw=localStorage.getItem(STORAGE_KEY); if(!raw) return;
+    var s=JSON.parse(raw);
+    if(s && typeof s==="object"){
+      state.overrides=s.overrides||{}; state.current=s.current||0;
+      state.currentKey=s.currentKey||""; state.teamId=s.teamId||"";
+      state.bid=s.bid||SETTINGS.basePrice;
+      state.history=Array.isArray(s.history)?s.history:[];
+      state.events=Array.isArray(s.events)?s.events:[];
+    }
+  }catch(e){}
+}
+function setMsg(text,isErr){
+  var m=$("msg"); m.textContent=text||"";
+  m.className="msg"+(isErr?" err":"");
+}
+function setBadge(kind,text){
+  var b=$("dataBadge"); b.textContent=text;
+  b.className="data-badge"+(kind?" "+kind:"");
+}
+
+/* ---------- Demo data ---------- */
+function demoData(){
+  var teams=DEMO_TEAMS.map(function(name,i){ return {id:"D"+(i+1),name:name}; });
+  var players=DEMO_PLAYERS.map(function(p){
+    return {name:p.name,village:p.village,role:p.role,photo:"",icon:false,
+      formTeam:"",base:{status:"pending",teamId:"",price:0}};
+  });
+  makeKeys(players);
+  return {teams:teams,players:players};
+}
+
+/* ---------- Google Sheet ---------- */
+function sheetId(){
+  var m=String(SHEET_URL||"").match(/\/spreadsheets\/d\/([-\w]+)/);
+  return m?m[1]:"";
+}
+/* ફક્ત A-E, G-K કૉલમ — F (મોબાઈલ નંબર) માંગવામાં જ આવતો નથી */
+var SHEET_QUERY="select A,B,C,D,E,G,H,I,J,K";
+function sheetCsvUrl(){
+  var id=sheetId(); if(!id) return "";
+  return "https://docs.google.com/spreadsheets/d/"+id+
+    "/gviz/tq?tqx=out:csv&tq="+encodeURIComponent(SHEET_QUERY);
+}
+/* મુખ્ય રીત: JSONP. Google નો gviz જવાબ fetch() માટે CORS permission
+   આપતો નથી, એટલે બીજી website (Netlify) કે file:// પરથી fetch
+   block થાય છે. script-tag થી એ જ ડેટા બધે લોડ થાય છે. */
+function loadSheetJsonp(onOk,onErr){
+  var id=sheetId(); if(!id) return onErr(new Error("sheet link nathi"));
+  var cb="aplSheetCb_"+Date.now()+"_"+Math.floor(Math.random()*1e6);
+  var script=document.createElement("script");
+  var done=false;
+  var timer=setTimeout(function(){ finish(new Error("timeout")); },20000);
+  function finish(err,data){
+    if(done) return; done=true;
+    clearTimeout(timer);
+    try{ delete window[cb]; }catch(e){ window[cb]=undefined; }
+    if(script.parentNode) script.parentNode.removeChild(script);
+    if(err) onErr(err); else onOk(data);
+  }
+  window[cb]=function(resp){
+    try{ finish(null,sheetToData(gvizToRows(resp))); }
+    catch(e){ finish(e); }
+  };
+  script.onerror=function(){ finish(new Error("script load fail")); };
+  script.src="https://docs.google.com/spreadsheets/d/"+id+
+    "/gviz/tq?tqx="+encodeURIComponent("out:json;responseHandler:"+cb)+
+    "&tq="+encodeURIComponent(SHEET_QUERY)+"&_="+Date.now();
+  document.head.appendChild(script);
+}
+function gvizToRows(resp){
+  if(!resp||resp.status!=="ok"||!resp.table)
+    throw new Error("sheet javab barabar nathi");
+  var rows=[resp.table.cols.map(function(c){ return c&&c.label?c.label:""; })];
+  (resp.table.rows||[]).forEach(function(r){
+    rows.push(((r&&r.c)||[]).map(function(cell){
+      if(!cell) return "";
+      if(cell.f!=null) return String(cell.f);
+      return cell.v!=null?String(cell.v):"";
+    }));
+  });
+  return rows;
+}
+function driveThumb(url){
+  url=String(url||"").trim(); if(!url) return "";
+  var m=url.match(/\/file\/d\/([-\w]+)/)||url.match(/[?&]id=([-\w]+)/)||url.match(/\/d\/([-\w]+)/);
+  if(m) return "https://drive.google.com/thumbnail?id="+m[1]+"&sz=w800";
+  return /^https?:\/\//.test(url)?url:"";
+}
+function parseCSV(text){
+  text=String(text||"").replace(/^\ufeff/,"");
+  var rows=[],row=[],cur="",inQ=false;
+  for(var i=0;i<text.length;i++){
+    var c=text[i];
+    if(inQ){
+      if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else inQ=false; }
+      else cur+=c;
+    }else if(c==='"') inQ=true;
+    else if(c===","){ row.push(cur); cur=""; }
+    else if(c==="\n"){ row.push(cur); rows.push(row); row=[]; cur=""; }
+    else if(c!=="\r") cur+=c;
+  }
+  if(cur!==""||row.length){ row.push(cur); rows.push(row); }
+  return rows;
+}
+function findCol(headers,words,fallback){
+  for(var i=0;i<headers.length;i++){
+    var h=String(headers[i]||"").toLowerCase();
+    for(var j=0;j<words.length;j++) if(h.indexOf(words[j])>=0) return i;
+  }
+  return fallback;
+}
+function sheetToData(rows){
+  if(!rows||rows.length<2) throw new Error("sheet khali");
+  var headers=rows[0];
+  var cFormTeam=findCol(headers,["ફોર્મમા","form team","team name","ટીમનું"],1);
+  var cName=findCol(headers,["full name","પૂરું નામ"],2);
+  var cVillage=findCol(headers,["village","ગામનું"],3);
+  var cRole=findCol(headers,["role","રોલ"],4);
+  /* પસંદ કરેલા કૉલમ A,B,C,D,E,G,H,I,J,K ક્રમમાં આવે છે (F નથી) */
+  var cPhoto=findCol(headers,["photo","ફોટો"],5);
+  var cIcon=findCol(headers,["આઈકોન","icon"],6);
+  var cStatus=findCol(headers,["status"],7);
+  var cTeamId=findCol(headers,["team_id","team id"],8);
+  var cPoints=findCol(headers,["points","point"],9);
+  var players=[];
+  rows.slice(1).forEach(function(r){
+    var name=String(r[cName]||"").trim(); if(!name) return;
+    var iconRaw=String(r[cIcon]||"").trim();
+    var statusRaw=String(r[cStatus]||"").trim().toLowerCase();
+    var teamId=String(r[cTeamId]||"").replace(/[^\d]/g,"");
+    var price=Number(String(r[cPoints]||"").replace(/[^\d.-]/g,""))||0;
+    var icon=iconRaw==="હા"||/^(yes|true|1|icon)$/i.test(iconRaw)||statusRaw==="icon";
+    var base;
+    if((statusRaw==="icon"||statusRaw==="sold")&&teamId)
+      base={status:"sold",teamId:teamId,price:price};
+    else if(statusRaw==="unsold") base={status:"unsold",teamId:"",price:0};
+    else base={status:"pending",teamId:"",price:0};
+    players.push({name:name,village:String(r[cVillage]||"").trim(),
+      role:String(r[cRole]||"").trim(),photo:driveThumb(r[cPhoto]),
+      icon:icon,formTeam:String(r[cFormTeam]||"").trim(),base:base});
+  });
+  if(!players.length) throw new Error("player malya nahi");
+  makeKeys(players);
+  var anchors={};
+  players.forEach(function(p){
+    if(!p.base.teamId) return;
+    if(p.icon||!(p.base.teamId in anchors)) anchors[p.base.teamId]=p.formTeam;
+  });
+  var teams=Object.keys(anchors).map(function(id){
+    var anchor=anchors[id]||"", name=anchor;
+    if(anchor){
+      var counts={},best=anchor,bestN=0;
+      players.forEach(function(p){
+        if(normText(p.formTeam)===normText(anchor)&&p.formTeam){
+          counts[p.formTeam]=(counts[p.formTeam]||0)+1;
+          if(counts[p.formTeam]>bestN){bestN=counts[p.formTeam];best=p.formTeam;}
+        }
+      });
+      name=best;
+    }
+    return {id:id,name:name||("Team "+id)};
+  });
+  if(!teams.length){
+    var seen={};
+    players.forEach(function(p){
+      if(p.formTeam&&!seen[normText(p.formTeam)]){
+        seen[normText(p.formTeam)]=true;
+        teams.push({id:"F"+(teams.length+1),name:p.formTeam});
+      }
+    });
+  }
+  teams.sort(function(a,b){
+    var na=Number(a.id),nb=Number(b.id);
+    if(!isNaN(na)&&!isNaN(nb)) return na-nb;
+    return a.name<b.name?-1:1;
+  });
+  return {teams:teams,players:players};
+}
+function firstPendingIndex(){
+  for(var i=0;i<DATA.players.length;i++)
+    if(resultOf(i).status==="pending") return i;
+  return 0;
+}
+function applyData(source,teams,players){
+  DATA={source:source,teams:teams,players:players};
+  var idx=-1;
+  if(state.currentKey){
+    for(var i=0;i<players.length;i++)
+      if(players[i].key===state.currentKey){idx=i;break;}
+  }
+  state.current=idx>=0?idx:firstPendingIndex();
+  if(players[state.current]) state.currentKey=players[state.current].key;
+  if(!teamById(state.teamId)) state.teamId=teams.length?teams[0].id:"";
+  save(); render();
+}
+function sheetBadgeText(){
+  return "✓ Sheet જોડાયેલી છે — "+DATA.players.length+" ખેલાડી · "+DATA.teams.length+" ટીમ";
+}
+function loadSheet(isRefresh){
+  if(loadingSheet) return;
+  var url=sheetCsvUrl();
+  if(!url){
+    if(DATA.source!=="sheet"){
+      var d0=demoData(); applyData("demo",d0.teams,d0.players);
+      setBadge("warn","DEMO DATA — Sheet જોડાયેલી નથી");
+    }
+    return;
+  }
+  loadingSheet=true;
+  var btn=$("refreshBtn");
+  btn.disabled=true; btn.textContent="🔄 લોડ થઈ રહ્યું છે…";
+  setBadge("",isRefresh?"Sheet Refresh થઈ રહી છે…":"Sheet લોડ થઈ રહી છે…");
+  function done(){
+    loadingSheet=false;
+    btn.disabled=false; btn.textContent="🔄 Refresh";
+  }
+  function onOk(d){
+    applyData("sheet",d.teams,d.players);
+    setBadge("ok",sheetBadgeText());
+    if(isRefresh)
+      setMsg("Sheet Refresh થઈ ગઈ — "+d.players.length+" ખેલાડી, "+
+        d.teams.length+" ટીમ. તમારા Sold/Unsold પરિણામ એમ જ છે.");
+    done();
+  }
+  function onErr(){
+    if(DATA.source==="sheet"){
+      setBadge("ok",sheetBadgeText());
+      setMsg("Sheet Refresh ન થઈ — જૂનો ડેટા જ દેખાય છે. ઇન્ટરનેટ ચેક કરી ફરી Refresh દબાવો.",true);
+    }else{
+      var d=demoData(); applyData("demo",d.teams,d.players);
+      setBadge("warn","DEMO DATA — Sheet લોડ ન થઈ, ડેમો ખેલાડી દેખાય છે");
+      setMsg("Sheet લોડ ન થઈ, એટલે DEMO DATA દેખાય છે. ઇન્ટરનેટ ચેક કરી Refresh દબાવો; "+
+        "Sheet ની sharing 'Anyone with the link' હોવી જોઈએ.",true);
+    }
+    done();
+  }
+  /* ૧) JSONP (script-tag) — Netlify / file:// પર પણ ચાલે છે.
+     ૨) એ ન ચાલે તો જૂની fetch CSV રીત backup તરીકે. */
+  loadSheetJsonp(onOk,function(){
+    if(!window.fetch) return onErr();
+    var ctrl=("AbortController" in window)?new AbortController():null;
+    var timer=ctrl?setTimeout(function(){ctrl.abort();},20000):null;
+    fetch(url+"&_="+Date.now(),{cache:"no-store",
+      signal:ctrl?ctrl.signal:undefined})
+    .then(function(res){
+      if(!res.ok) throw new Error("HTTP "+res.status);
+      return res.text();
+    }).then(function(text){
+      if(/^\s*</.test(text)) throw new Error("sheet public nathi");
+      onOk(sheetToData(parseCSV(text)));
+    }).catch(onErr).then(function(){ if(timer) clearTimeout(timer); });
+  });
+}
+
+/* ---------- Auction actions ---------- */
+function pushHistory(label){
+  state.history.push({label:label,
+    overrides:JSON.parse(JSON.stringify(state.overrides)),
+    events:JSON.parse(JSON.stringify(state.events)),
+    current:state.current,currentKey:state.currentKey});
+  if(state.history.length>60) state.history.shift();
+}
+function recordEvent(i,status,teamId,price){
+  var p=DATA.players[i];
+  state.events.push({key:p.key,name:p.name,status:status,
+    teamId:teamId||"",price:price||0,ts:Date.now()});
+  if(state.events.length>60)
+    state.events=state.events.slice(state.events.length-60);
+}
+function goTo(i){
+  if(!DATA.players.length) return;
+  state.current=Math.min(Math.max(0,i),DATA.players.length-1);
+  state.currentKey=DATA.players[state.current].key;
+  state.bid=SETTINGS.basePrice;
+  save(); render();
+}
+function nextPending(from){
+  for(var k=1;k<=DATA.players.length;k++){
+    var i=(from+k)%DATA.players.length;
+    if(resultOf(i).status==="pending") return i;
+  }
+  return -1;
+}
+function advance(){
+  var np=nextPending(state.current);
+  if(np>=0){ state.current=np; state.currentKey=DATA.players[np].key; }
+  state.bid=SETTINGS.basePrice;
+}
+function doSold(){
+  var i=state.current,p=DATA.players[i];
+  if(!p) return setMsg("ડેટા લોડ થયા પછી પ્રયાસ કરો.",true);
+  var teamId=state.teamId;
+  var price=Number($("bidInput").value);
+  if(!teamId||!teamById(teamId)) return setMsg("પહેલા ટીમ પસંદ કરો.",true);
+  if(!price||price<SETTINGS.basePrice)
+    return setMsg("પોઈન્ટ્સ ઓછામાં ઓછા બેઝ પ્રાઇસ "+fmt(SETTINGS.basePrice)+" હોવા જોઈએ.",true);
+  var st=teamStats(teamId), r=resultOf(i);
+  var alreadyMine=(r.status==="sold"&&r.teamId===teamId);
+  var newCount=st.count+(alreadyMine?0:1);
+  if(newCount>SETTINGS.maxPlayersPerTeam)
+    return setMsg(teamName(teamId)+" ની સ્ક્વોડ ફુલ છે ("+SETTINGS.maxPlayersPerTeam+" ખેલાડી થઈ ગયા).",true);
+  var reserveAfter=SETTINGS.basePrice*Math.max(0,SETTINGS.minPlayersPerTeam-newCount);
+  var limit=(alreadyMine?st.purse+Number(r.price||0):st.purse)-reserveAfter;
+  if(price>limit)
+    return setMsg("આ બોલી Max Bid ("+fmt(Math.max(0,limit))+") કરતાં વધારે છે."+
+      (reserveAfter>0?" 12 ખેલાડી પૂરા કરવા "+fmt(reserveAfter)+" પોઈન્ટ્સ રિઝર્વ રાખ્યા છે.":""),true);
+  pushHistory(p.name+" SOLD → "+teamName(teamId)+" ("+fmt(price)+")");
+  state.overrides[p.key]={status:"sold",teamId:teamId,price:price};
+  recordEvent(i,"sold",teamId,price);
+  var after=teamStats(teamId);
+  setMsg(p.name+" — "+teamName(teamId)+" ને "+fmt(price)+" પોઈન્ટ્સમાં SOLD!"+
+    (after.needToMin>0?" ટીમને 12 સુધી હજુ "+after.needToMin+" ખેલાડી જોઈએ.":" ઓછામાં ઓછા 12 પૂરા થઈ ગયા ✓"));
+  advance(); save(); render();
+}
+function doUnsold(){
+  var i=state.current,p=DATA.players[i]; if(!p) return;
+  pushHistory(p.name+" UNSOLD");
+  state.overrides[p.key]={status:"unsold",teamId:"",price:0};
+  recordEvent(i,"unsold","",0);
+  setMsg(p.name+" UNSOLD.");
+  advance(); save(); render();
+}
+function doPending(){
+  var i=state.current,p=DATA.players[i]; if(!p) return;
+  pushHistory(p.name+" PENDING");
+  state.overrides[p.key]={status:"pending",teamId:"",price:0};
+  setMsg(p.name+" ફરી PENDING માં મૂક્યો.");
+  save(); render();
+}
+function doUndo(){
+  var h=state.history.pop(); if(!h) return;
+  state.overrides=h.overrides; state.events=h.events||[];
+  state.current=Math.min(h.current||0,Math.max(0,DATA.players.length-1));
+  state.currentKey=h.currentKey||state.currentKey;
+  setMsg("અનડુ થયું: "+h.label);
+  save(); render();
+}
+function downloadCSV(){
+  var rows=[["No","Player","Village","Role","Status","Team","Points"]];
+  DATA.players.forEach(function(p,i){
+    var r=resultOf(i);
+    rows.push([i+1,p.name,p.village,p.role,r.status.toUpperCase(),
+      r.status==="sold"?teamName(r.teamId):"",
+      r.status==="sold"?r.price:""]);
+  });
+  var csv=rows.map(function(row){
+    return row.map(function(c){
+      return '"'+String(c).replace(/"/g,'""')+'"';
+    }).join(",");
+  }).join("\n");
+  var blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="apl-auction-results.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+  setMsg("CSV ડાઉનલોડ થઈ ગયું.");
+}
+
+/* ---------- નંબરથી શોધો ---------- */
+function stageHintFor(idx){
+  var pl=DATA.players[idx]; if(!pl) return "";
+  return "#"+(idx+1)+" "+pl.name+(pl.village?" — "+pl.village:"")+
+    " ("+statusLabel(idx,resultOf(idx))+")";
+}
+function updateStageHint(){
+  var inp=$("stageNumberInput"),hint=$("stageHint");
+  if(!DATA.players.length){
+    hint.textContent="Enter દબાવીને તરત શોધો"; hint.className="helper"; return;
+  }
+  var v=inp.value.trim();
+  if(!v){
+    hint.textContent="Enter દબાવીને તરત શોધો · "+stageHintFor(state.current)+" સ્ટેજ પર છે.";
+    hint.className="helper"; return;
+  }
+  var n=Number(v);
+  if(!Number.isInteger(n)||n<1||n>DATA.players.length){
+    hint.textContent="1 થી "+DATA.players.length+" વચ્ચેનો નંબર નાખો.";
+    hint.className="helper warn"; return;
+  }
+  hint.textContent=stageHintFor(n-1); hint.className="helper";
+}
+function goToStageFromPicker(){
+  var v=$("stageNumberInput").value.trim();
+  if(!v){
+    setMsg("ખેલાડીનો નંબર નાખો.",true);
+    $("stageNumberInput").focus(); return;
+  }
+  var n=Number(v);
+  if(!Number.isInteger(n)||n<1||n>DATA.players.length){
+    updateStageHint();
+    setMsg("1 થી "+DATA.players.length+" વચ્ચેનો નંબર નાખો.",true);
+    $("stageNumberInput").focus(); $("stageNumberInput").select(); return;
+  }
+  goTo(n-1);
+  $("stageNumberInput").value="";
+  updateStageHint();
+  setMsg(DATA.players[n-1].name+" સ્ટેજ પર આવ્યો.");
+}
+function playerMatches(idx,q){
+  var pl=DATA.players[idx],r=resultOf(idx);
+  if(/^\d+$/.test(q)&&idx+1===Number(q)) return true;
+  var hay=normText(pl.name+" "+pl.village+" "+pl.role+" "+
+    (r.status==="sold"?teamName(r.teamId):""));
+  return hay.indexOf(q)>=0;
+}
+
+/* ---------- Render ---------- */
+function renderCounters(){
+  var sold=0,unsold=0;
+  DATA.players.forEach(function(_,i){
+    var s=resultOf(i).status;
+    if(s==="sold") sold++; else if(s==="unsold") unsold++;
+  });
+  $("cTotal").textContent=DATA.players.length;
+  $("cSold").textContent=sold;
+  $("cUnsold").textContent=unsold;
+  $("cPending").textContent=DATA.players.length-sold-unsold;
+  var last=state.history[state.history.length-1];
+  $("undoBtn").disabled=!last;
+  $("undoHelper").textContent=last?("છેલ્લું: "+last.label):"હજુ કોઈ ફેરફાર નથી";
+}
+function renderForm(){
+  var sel=$("teamSelect");
+  var sig=DATA.teams.map(function(t){return t.id+":"+t.name;}).join(",");
+  if(sel.getAttribute("data-sig")!==sig){
+    sel.innerHTML=DATA.teams.map(function(t){
+      return '<option value="'+esc(t.id)+'">'+esc(t.name)+"</option>";
+    }).join("");
+    sel.setAttribute("data-sig",sig);
+  }
+  sel.value=state.teamId;
+  var helper=$("teamHelper");
+  if(!DATA.teams.length){ helper.textContent="—"; helper.className="helper"; }
+  else{
+    var st=teamStats(state.teamId);
+    helper.textContent="બાકી: "+fmt(st.purse)+" | ખેલાડી: "+st.count+"/"+
+      SETTINGS.maxPlayersPerTeam+" | Max: "+fmt(st.maxBid)+
+      (st.needToMin>0?" | 12 સુધી "+st.needToMin+" બાકી":" | 12 પૂરા ✓");
+    helper.className="helper"+(st.canReachMin?"":" warn");
+    if(!st.canReachMin)
+      helper.textContent+=" · ⚠ પર્સ ઓછું છે";
+  }
+  var bid=$("bidInput");
+  if(document.activeElement!==bid) bid.value=state.bid;
+  var numInp=$("stageNumberInput");
+  numInp.max=DATA.players.length;
+  numInp.placeholder=DATA.players.length?("1–"+DATA.players.length):"નંબર";
+  if(document.activeElement!==numInp) numInp.value="";
+  updateStageHint();
+}
+function renderStage(){
+  var i=state.current,p=DATA.players[i];
+  var pill=$("pStatus"),note=$("pNote");
+  if(!p){
+    pill.textContent="…"; pill.className="status-pill";
+    $("pName").textContent="લોડ થઈ રહ્યું છે…";
+    $("pMeta").textContent="ગામ: — | રોલ: —";
+    note.textContent=""; note.className="stage-note";
+    $("pPhoto").style.display="none";
+    $("pInitials").style.display="flex"; $("pInitials").textContent="?";
+    return;
+  }
+  var r=resultOf(i);
+  pill.textContent=statusLabel(i,r);
+  pill.className="status-pill"+(r.status!=="pending"?" "+r.status:"");
+  $("pName").textContent="#"+(i+1)+" — "+p.name;
+  $("pMeta").textContent="ગામ: "+(p.village||"—")+" | રોલ: "+(p.role||"—");
+  if(isIconSold(i,r)){
+    note.textContent="★ ICON ખેલાડી — "+teamName(r.teamId)+" માં retained · 0 પોઈન્ટ્સ";
+    note.className="stage-note icon";
+  }else if(r.status==="sold"){
+    note.textContent="SOLD → "+teamName(r.teamId)+" · "+fmt(r.price)+" પોઈન્ટ્સ";
+    note.className="stage-note ok";
+  }else if(r.status==="unsold"){
+    note.textContent="આ ખેલાડી અગાઉ અનસોલ્ડ રહ્યો છે — હવે ફરી બોલી લગાવી શકો છો.";
+    note.className="stage-note";
+  }else{
+    note.textContent=""; note.className="stage-note";
+  }
+  var img=$("pPhoto"),ini=$("pInitials");
+  ini.textContent=(p.name||"?").trim().split(/\s+/)
+    .map(function(w){return w[0];}).slice(0,2).join("").toUpperCase();
+  if(p.photo&&img.getAttribute("data-failed")!==p.photo){
+    img.alt=p.name+" ફોટો";
+    img.onerror=function(){
+      img.setAttribute("data-failed",p.photo);
+      img.style.display="none"; ini.style.display="flex";
+    };
+    if(img.getAttribute("src")!==p.photo) img.src=p.photo;
+    img.style.display="block"; ini.style.display="none";
+  }else{
+    img.removeAttribute("src");
+    img.style.display="none"; ini.style.display="flex";
+  }
+}
+function recentRowsHTML(){
+  var rows=[];
+  if(state.events.length){
+    var indexByKey={};
+    DATA.players.forEach(function(pl,idx){indexByKey[pl.key]=idx;});
+    rows=state.events.slice(-12).reverse().map(function(ev){
+      var idx=indexByKey[ev.key];
+      return {idx:idx,name:idx!=null?DATA.players[idx].name:ev.name,
+        status:ev.status,teamId:ev.teamId,price:ev.price};
+    });
+  }else{
+    /* હજુ આ બ્રાઉઝરમાં બોલી ન થઈ હોય તો Sheet માં વેચાયેલા બતાવો */
+    DATA.players.forEach(function(pl,idx){
+      var r=resultOf(idx);
+      if(r.status==="sold"&&!isIconSold(idx,r))
+        rows.push({idx:idx,name:pl.name,status:"sold",teamId:r.teamId,price:r.price});
+    });
+    rows=rows.slice(-8).reverse();
+  }
+  if(!rows.length)
+    return "<tr><td data-label='' colspan='5' class='empty'>હજુ કોઈ બોલી થઈ નથી. આઈકોન ખેલાડીઓ પોતાની ટીમમાં છે — ટીમવાર યાદીમાં જુઓ.</td></tr>";
+  return rows.map(function(x){
+    var cls=x.status==="sold"?"st-sold":"st-unsold";
+    var label=x.status==="sold"?"Sold":"Unsold";
+    return "<tr><td data-label='#'>#"+(x.idx!=null?x.idx+1:"—")+"</td>"+
+      "<td data-label='ખેલાડીનું નામ'>"+esc(x.name)+"</td>"+
+      "<td data-label='સ્ટેટસ'><span class='"+cls+"'>"+label+"</span></td>"+
+      "<td data-label='ટીમ'>"+esc(x.status==="sold"?teamName(x.teamId):"—")+"</td>"+
+      "<td class='num' data-label='પોઈન્ટ્સ'>"+
+      (x.status==="sold"?fmt(x.price):"—")+"</td></tr>";
+  }).join("");
+}
+function renderPlayersTable(){
+  var q=normText($("searchInput").value);
+  var f=$("filterSelect").value;
+  var html="";
+  DATA.players.forEach(function(pl,idx){
+    var rr=resultOf(idx);
+    if(f!=="all"&&rr.status!==f) return;
+    if(q&&!playerMatches(idx,q)) return;
+    html+="<tr><td data-label='નંબર'>#"+(idx+1)+"</td>"+
+      "<td data-label='ખેલાડીનું નામ'><b>"+esc(pl.name)+"</b></td>"+
+      "<td data-label='ગામ'>"+esc(pl.village||"—")+"</td>"+
+      "<td data-label='રોલ'>"+esc(pl.role||"—")+"</td>"+
+      "<td data-label='સ્ટેટસ'><span class='"+statusClass(idx,rr)+"'>"+
+        statusGuj(idx,rr)+"</span></td>"+
+      "<td data-label='ટીમ'>"+esc(rr.status==="sold"?teamName(rr.teamId):"—")+"</td>"+
+      "<td class='num' data-label='પોઈન્ટ્સ'>"+
+        (rr.status==="sold"?(isIconSold(idx,rr)?"ICON":fmt(rr.price)):"—")+"</td>"+
+      "<td data-label='એક્શન'><button type='button' class='rebid-btn' data-go='"+
+        idx+"'>સ્ટેજ પર લો</button></td></tr>";
+  });
+  $("playersBody").innerHTML=html||
+    "<tr><td data-label='' colspan='8' class='empty'>કોઈ ખેલાડી મળ્યો નહીં.</td></tr>";
+}
+function squadsHTML(){
+  if(!DATA.teams.length) return "<p class='empty'>ડેટા લોડ થઈ રહ્યો છે…</p>";
+  return DATA.teams.map(function(t){
+    var s=teamStats(t.id);
+    var soldList=[];
+    DATA.players.forEach(function(pl,idx){
+      var r=resultOf(idx);
+      if(r.status==="sold"&&r.teamId===t.id) soldList.push({pl:pl,idx:idx,r:r});
+    });
+    var list=soldList.length
+      ? "<ul class='squad-list'>"+soldList.map(function(x){
+          var icon=isIconSold(x.idx,x.r);
+          return "<li><span class='sq-name'>#"+(x.idx+1)+" "+esc(x.pl.name)+
+            "<small>"+esc(x.pl.village||"—")+" · "+esc(x.pl.role||"—")+"</small></span>"+
+            "<span class='sq-pts"+(icon?" icon":"")+"'>"+
+            (icon?"ICON":fmt(x.r.price))+"</span></li>";
+        }).join("")+"</ul>"
+      : "<ul class='squad-list'><li><span class='sq-name'>હજુ આ ટીમમાં કોઈ ખેલાડી ગયો નથી.</span></li></ul>";
+    var minCls=!s.canReachMin?" warn":s.needToMin===0?" ok":"";
+    return "<div class='squad-card'>"+
+      "<div class='squad-head'><h3>"+esc(t.name)+"</h3>"+
+      "<span class='cnt'>"+s.count+"/"+SETTINGS.maxPlayersPerTeam+"</span></div>"+
+      "<div class='squad-sub'><span>ખર્ચ: "+fmt(s.spent)+"</span>"+
+      "<span>બાકી: "+fmt(s.purse)+"</span></div>"+
+      "<div class='squad-min"+minCls+"'>"+esc(minLineText(s))+
+      " · Max Bid: "+fmt(s.maxBid)+"</div>"+list+"</div>";
+  }).join("");
+}
+function renderUnsold(){
+  var html="";
+  DATA.players.forEach(function(pl,idx){
+    if(resultOf(idx).status!=="unsold") return;
+    html+="<tr><td data-label='નંબર'>#"+(idx+1)+"</td>"+
+      "<td data-label='ખેલાડીનું નામ'>"+esc(pl.name)+"</td>"+
+      "<td data-label='ગામ'>"+esc(pl.village||"—")+"</td>"+
+      "<td data-label='રોલ'>"+esc(pl.role||"—")+"</td>"+
+      "<td data-label='એક્શન'><button type='button' class='rebid-btn' data-rebid='"+
+        idx+"'>ફરી બોલી લગાવો</button></td></tr>";
+  });
+  $("unsoldBody").innerHTML=html||
+    "<tr><td data-label='' colspan='5' class='empty'>હજુ કોઈ ખેલાડી અનસોલ્ડ નથી.</td></tr>";
+}
+function renderViewerResults(){
+  var q=normText($("viewerSearch").value);
+  var box=$("viewerResults");
+  if(!q){
+    box.innerHTML="<p class='count-line'>ખેલાડીનો નંબર કે નામ લખો, એની ટીમ અને પોઈન્ટ્સ અહીં દેખાશે.</p>";
+    return;
+  }
+  var matches=[];
+  DATA.players.forEach(function(pl,idx){ if(playerMatches(idx,q)) matches.push(idx); });
+  if(!matches.length){
+    box.innerHTML="<p class='count-line'>કોઈ ખેલાડી મળ્યો નહીં.</p>"; return;
+  }
+  var shown=matches.slice(0,60);
+  box.innerHTML="<p class='count-line'>"+matches.length+" ખેલાડી મળ્યા"+
+    (matches.length>shown.length?" — પહેલા "+shown.length+" બતાવ્યા છે":"")+"</p>"+
+    shown.map(function(idx){
+      var pl=DATA.players[idx],r=resultOf(idx);
+      var result=isIconSold(idx,r)?"★ ICON — "+teamName(r.teamId)
+        :r.status==="sold"?teamName(r.teamId)+" · "+fmt(r.price)+" પોઈન્ટ્સ"
+        :r.status==="unsold"?"UNSOLD":"હજુ બાકી છે (Pending)";
+      return "<div class='vrow'><span class='vno'>#"+(idx+1)+"</span>"+
+        "<span class='vname'>"+esc(pl.name)+"</span>"+
+        "<span class='vmeta'>"+esc(pl.village||"—")+" · "+esc(pl.role||"—")+"</span>"+
+        "<span class='"+statusClass(idx,r)+"'>"+statusGuj(idx,r)+"</span>"+
+        "<span class='vresult'>"+esc(result)+"</span></div>";
+    }).join("");
+}
+function render(){
+  renderCounters();
+  renderForm();
+  renderStage();
+  var recent=recentRowsHTML();
+  $("recentBody").innerHTML=recent;
+  $("viewerRecentBody").innerHTML=recent;
+  renderPlayersTable();
+  var sq=squadsHTML();
+  $("squadsGrid").innerHTML=sq;
+  $("viewerSquads").innerHTML=sq;
+  renderUnsold();
+  renderViewerResults();
+}
+
+/* ---------- Tabs ---------- */
+function setTab(name,scroll){
+  var map={auction:"live",live:"live",squads:"squads",unsold:"unsold",viewer:"viewer"};
+  name=map[name]||"live";
+  activeTab=name;
+  document.querySelectorAll(".tab-btn[data-tab]").forEach(function(b){
+    var on=b.getAttribute("data-tab")===name;
+    b.classList.toggle("active",on);
+    b.setAttribute("aria-selected",on?"true":"false");
+  });
+  ["live","squads","unsold","viewer"].forEach(function(t){
+    $("panel-"+t).classList.toggle("active",t===name);
+  });
+  if(scroll) window.scrollTo({top:0,behavior:"smooth"});
+}
+
+/* ---------- Events ---------- */
+document.querySelectorAll(".tab-btn[data-tab]").forEach(function(b){
+  b.addEventListener("click",function(){ setTab(b.getAttribute("data-tab"),true); });
+});
+$("teamSelect").addEventListener("change",function(e){
+  state.teamId=e.target.value; save(); render();
+});
+$("bidInput").addEventListener("input",function(e){
+  state.bid=Number(e.target.value)||0; save();
+});
+/* ક્વિક ચિપ્સ: 1,000 સેટ કરે, બાકીના ઉમેરે */
+var quickDefs=[
+  {label:"1,000",fn:function(){return 1000;}},
+  {label:"+500",fn:function(v){return v+500;}},
+  {label:"+1,000",fn:function(v){return v+1000;}},
+  {label:"+2,000",fn:function(v){return v+2000;}},
+  {label:"+5,000",fn:function(v){return v+5000;}},
+  {label:"+10,000",fn:function(v){return v+10000;}}
+];
+$("quickBtns").innerHTML=quickDefs.map(function(d,k){
+  return '<button type="button" data-quick="'+k+'">'+d.label+"</button>";
+}).join("");
+$("quickBtns").addEventListener("click",function(e){
+  var b=e.target.closest("[data-quick]"); if(!b) return;
+  var cur=Number($("bidInput").value)||0;
+  state.bid=quickDefs[Number(b.getAttribute("data-quick"))].fn(cur);
+  $("bidInput").value=state.bid; save();
+});
+$("soldBtn").addEventListener("click",doSold);
+$("unsoldBtn").addEventListener("click",doUnsold);
+$("pendingBtn").addEventListener("click",doPending);
+$("undoBtn").addEventListener("click",doUndo);
+$("refreshBtn").addEventListener("click",function(){ loadSheet(true); });
+$("csvBtn").addEventListener("click",downloadCSV);
+$("csvBtn2").addEventListener("click",downloadCSV);
+$("prevBtn").addEventListener("click",function(){ goTo(state.current-1); });
+$("nextBtn").addEventListener("click",function(){ goTo(state.current+1); });
+$("nextPendingBtn").addEventListener("click",function(){
+  var np=nextPending(state.current);
+  if(np>=0) goTo(np);
+  else setMsg("બધા ખેલાડી થઈ ગયા — કોઈ Pending બાકી નથી.");
+});
+$("playersBody").addEventListener("click",function(e){
+  var b=e.target.closest("[data-go]"); if(!b) return;
+  goTo(Number(b.getAttribute("data-go")));
+  window.scrollTo({top:0,behavior:"smooth"});
+});
+$("unsoldBody").addEventListener("click",function(e){
+  var b=e.target.closest("[data-rebid]"); if(!b) return;
+  goTo(Number(b.getAttribute("data-rebid")));
+  setTab("live",true);
+  setMsg(DATA.players[state.current].name+" સ્ટેજ પર આવ્યો — ફરી બોલી લગાવો.");
+});
+$("stageGoBtn").addEventListener("click",goToStageFromPicker);
+$("stageNumberInput").addEventListener("input",updateStageHint);
+$("stageNumberInput").addEventListener("keydown",function(e){
+  if(e.key==="Enter"){ e.preventDefault(); goToStageFromPicker(); }
+});
+$("searchInput").addEventListener("input",renderPlayersTable);
+$("filterSelect").addEventListener("change",renderPlayersTable);
+$("viewerSearch").addEventListener("input",renderViewerResults);
+
+var resetArmed=false,resetTimer=null;
+$("resetBtn").addEventListener("click",function(){
+  if(!resetArmed){
+    resetArmed=true;
+    this.textContent="ખરેખર Reset કરવું છે? ફરી ક્લિક કરો";
+    var btn=this;
+    resetTimer=setTimeout(function(){
+      resetArmed=false; btn.textContent="Reset Auction";
+    },4000);
+    return;
+  }
+  clearTimeout(resetTimer); resetArmed=false;
+  this.textContent="Reset Auction";
+  state.overrides={}; state.history=[]; state.events=[];
+  state.current=firstPendingIndex();
+  if(DATA.players[state.current]) state.currentKey=DATA.players[state.current].key;
+  state.bid=SETTINGS.basePrice;
+  save(); render();
+  setMsg(DATA.source==="sheet"
+    ?"Auction Reset થઈ ગયું — આઈકોન ખેલાડીઓ પોતાની ટીમમાં છે, બાકી બધા Pending."
+    :"Auction Reset થઈ ગયું — બધા ખેલાડી Pending છે.");
+});
+document.addEventListener("keydown",function(e){
+  if(activeTab!=="live") return;
+  var tag=(e.target.tagName||"").toLowerCase();
+  if(tag==="input"||tag==="select"||tag==="textarea") return;
+  if(e.key==="ArrowRight") goTo(state.current+1);
+  else if(e.key==="ArrowLeft") goTo(state.current-1);
+});
+
+/* ---------- Start ---------- */
+load();
+try{
+  var params=new URLSearchParams(window.location.search);
+  setTab(params.get("tab")||params.get("view")||"live",false);
+}catch(e){ setTab("live",false); }
+render();
+loadSheet(false);
+</script>
+</body>
+</html>
