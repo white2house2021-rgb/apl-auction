@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="gu">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>APL 9 (2027) - લાઈવ ઓક્શન (Viewer)</title>
+<!--
+  APL 9 (2027) — ફક્ત જોવા માટેનું પેજ (Viewer).
+  આ ફાઇલમાં ઓક્શન ચલાવવાનો કોઈ કોડ જ નથી: કોઈ બટનથી કંઈ
+  બદલી શકાતું નથી, કંઈ સેવ થતું નથી. ફક્ત Google Sheet માંથી
+  પરિણામ વાંચીને બતાવે છે.
+  Sheet script-tag (JSONP) થી લોડ થાય છે અને દર 30 સેકન્ડે
+  આપમેળે ફરી લોડ થાય છે.
+  મોબાઈલ નંબરનો કૉલમ (F) માંગવામાં જ આવતો નથી — ક્યાંય દેખાશે નહીં.
+  Sheet લોડ ન થાય તો DEMO DATA દેખાશે (લેબલ સાથે).
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Vadodara:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#16365c; --navy2:#1d4a7a; --navy-dark:#0e2745;
+    --bg:#e8eef4; --card:#ffffff; --line:#d7e0ea;
+    --text:#1c2b3a; --muted:#5d7186;
+    --green:#1d9e4b; --green-bg:#e3f5e9;
+    --red:#d92d20; --pink:#f9d7d2;
+    --orange:#e07b00;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"Hind Vadodara","Noto Sans Gujarati","Segoe UI",system-ui,Roboto,Arial,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button,input{font:inherit}
+  button{cursor:pointer}
+  .wrap{max-width:1440px;margin:0 auto;padding:16px 18px 40px}
+
+  header{background:linear-gradient(180deg,var(--navy2),var(--navy));
+    color:#fff; box-shadow:0 2px 10px rgba(14,39,69,.25)}
+  .header-in{max-width:1440px;margin:0 auto;padding:14px 18px;
+    display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+  .header-in h1{margin:0;font-size:clamp(20px,2.6vw,28px);font-weight:700;line-height:1.25}
+  .header-sub{margin-top:2px;font-size:14px;color:#c9d9ea;font-weight:500}
+  .data-badge{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:999px;
+    font-size:12px;font-weight:600;background:rgba(255,255,255,.14);color:#dce9f5}
+  .data-badge.ok{background:rgba(29,158,75,.35);color:#d8ffe6}
+  .data-badge.warn{background:rgba(232,137,12,.4);color:#fff3df}
+  .viewer-badge{display:inline-block;margin-top:6px;margin-left:6px;
+    padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;
+    background:rgba(255,255,255,.9);color:var(--navy)}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap}
+  .tab-btn{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:8px;
+    padding:10px 18px;font-size:16px;font-weight:600;min-height:44px}
+  .tab-btn:hover{background:rgba(255,255,255,.28)}
+  .tab-btn.active{background:#fff;color:var(--navy)}
+  .tab-btn:disabled{opacity:.6;cursor:wait}
+  .panel{display:none}
+  .panel.active{display:block}
+
+  .counters{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0}
+  .counter{background:var(--card);border-radius:var(--radius);padding:14px 18px;
+    border-left:5px solid var(--navy);box-shadow:0 1px 4px rgba(22,54,92,.10)}
+  .counter span{display:block;color:var(--muted);font-size:15px;font-weight:600}
+  .counter b{display:block;font-size:34px;line-height:1.2;font-weight:700;color:var(--text)}
+  .counter.c-sold{border-left-color:var(--green)}
+  .counter.c-unsold{border-left-color:var(--red)}
+  .counter.c-pending{border-left-color:var(--orange)}
+
+  .card{background:var(--card);border-radius:var(--radius);
+    box-shadow:0 1px 4px rgba(22,54,92,.10);padding:18px;margin-bottom:18px}
+  .card > h2{margin:0 0 14px;font-size:21px;font-weight:700;color:var(--navy);
+    padding-bottom:10px;border-bottom:1px solid var(--line)}
+  .note{color:var(--muted);font-size:13.5px;font-weight:500;margin:0 0 14px}
+
+  .search-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+  .search-row input{flex:1 1 240px;border:1.5px solid #b9c9da;border-radius:8px;
+    padding:10px 12px;font-size:16px;min-height:46px;background:#fff;color:var(--text)}
+  .search-row input:focus{outline:2px solid var(--navy2);outline-offset:1px;border-color:var(--navy2)}
+  .count-line{color:var(--muted);font-weight:500;margin-top:10px}
+
+  .presult{display:flex;gap:18px;align-items:stretch;border:1px solid var(--line);
+    border-radius:10px;padding:14px;margin-top:12px;background:#fbfdff}
+  .presult .pframe{flex:0 0 150px;width:150px;min-height:150px;background:var(--navy-dark);
+    border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .presult .pframe img{width:100%;height:100%;max-height:220px;object-fit:contain;display:none}
+  .initials{width:84px;height:84px;border-radius:50%;background:var(--navy2);
+    border:3px solid #7fa8cc;display:flex;align-items:center;justify-content:center;
+    font-size:34px;font-weight:700;color:#fff}
+  .pinfo{flex:1;min-width:0}
+  .status-pill{display:inline-block;font-weight:700;letter-spacing:.05em;font-size:13px;
+    padding:4px 14px;border-radius:999px;background:#e3ebf3;color:var(--navy)}
+  .status-pill.sold{background:var(--green-bg);color:#11703a}
+  .status-pill.unsold{background:var(--pink);color:#a11d12}
+  .status-pill.icon{background:#fdeeda;color:#a85a00}
+  .pinfo h3{margin:8px 0 4px;font-size:clamp(20px,2.4vw,28px);line-height:1.3;
+    font-weight:700;color:var(--navy)}
+  .pmeta{font-size:16px;color:#33475e;font-weight:500;line-height:1.6}
+  .presult-line{margin-top:6px;font-size:17px;font-weight:700;color:var(--navy)}
+
+  table{width:100%;border-collapse:collapse;font-size:16px}
+  th{background:var(--navy);color:#fff;text-align:left;padding:11px 14px;font-weight:600}
+  td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  tbody tr:nth-child(even){background:#f4f8fc}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .st-sold{color:var(--green);font-weight:700}
+  .st-unsold{color:var(--red);font-weight:700}
+  .st-pending{color:var(--orange);font-weight:700}
+  .st-icon{color:var(--orange);font-weight:700}
+  .empty{color:var(--muted);font-weight:500;padding:10px 2px}
+  .table-scroll{max-height:560px;overflow:auto}
+
+  .squad-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .squad-card{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:#fff}
+  .squad-head{background:linear-gradient(180deg,var(--navy2),var(--navy));color:#fff;
+    display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 14px}
+  .squad-head h3{margin:0;font-size:18px;font-weight:700;line-height:1.3}
+  .squad-head .cnt{font-weight:700;font-size:17px;white-space:nowrap}
+  .squad-sub{display:flex;justify-content:space-between;gap:10px;padding:8px 14px;
+    background:#eef4fa;font-weight:600;font-size:15px;border-bottom:1px solid var(--line)}
+  .squad-min{padding:6px 14px;font-size:14px;font-weight:600;color:var(--muted);
+    border-bottom:1px solid var(--line)}
+  .squad-min.ok{color:#11703a}
+  .squad-min.warn{color:var(--red)}
+  .squad-list{list-style:none;margin:0;padding:4px 14px 10px;max-height:300px;overflow:auto}
+  .squad-list li{display:flex;gap:10px;align-items:baseline;padding:7px 0;
+    border-bottom:1px dashed var(--line)}
+  .squad-list li:last-child{border-bottom:0}
+  .sq-name{flex:1;font-weight:500;line-height:1.4}
+  .sq-name small{display:block;color:var(--muted);font-size:13px}
+  .sq-pts{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .sq-pts.icon{color:var(--orange)}
+
+  footer{margin-top:8px;color:var(--muted);font-size:14px;text-align:center}
+
+  @media (max-width:1100px){ .squad-grid{grid-template-columns:repeat(2,1fr)} }
+  @media (max-width:760px){
+    .wrap{padding:12px 12px 32px}
+    .counters{grid-template-columns:1fr 1fr;gap:10px}
+    .counter b{font-size:27px}
+    .squad-grid{grid-template-columns:1fr}
+    .tab-btn{flex:1 1 auto;padding:10px 10px;font-size:15px}
+    .presult{flex-direction:column}
+    .presult .pframe{flex:none;width:100%;min-height:220px}
+    .presult .pframe img{max-height:300px}
+    table,thead,tbody,tr,th,td{display:block}
+    thead{display:none}
+    tr{border-bottom:1px solid var(--line);padding:8px 2px}
+    td{border:0;padding:5px 6px;display:flex;justify-content:space-between;gap:16px}
+    td::before{content:attr(data-label);color:var(--muted);font-weight:600;font-size:13px}
+    td.num{text-align:right}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-in">
+    <div>
+      <h1>🏏 APL 9 (2027) - લાઈવ ઓક્શન (Viewer)</h1>
+      <div class="header-sub">શ્રી આંજણા યુવક મંડળ, નવસારી | 15 ટીમો | 1,00,000 પોઈન્ટ્સ/ટીમ | 12–15 ખેલાડી/ટીમ</div>
+      <span class="data-badge" id="dataBadge">Sheet લોડ થઈ રહી છે…</span><span class="viewer-badge">ફક્ત જોવા માટે</span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Viewer">
+      <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="viewer">Viewer</button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="squads">ટીમવાર યાદી (Squads)</button>
+      <button class="tab-btn" type="button" id="refreshBtn">🔄 Refresh</button>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="counters">
+    <div class="counter"><span>કુલ ખેલાડીઓ</span><b id="cntTotal">–</b></div>
+    <div class="counter c-sold"><span>વેચાયેલા (Sold)</span><b id="cntSold">–</b></div>
+    <div class="counter c-unsold"><span>અનસોલ્ડ (Unsold)</span><b id="cntUnsold">–</b></div>
+    <div class="counter c-pending"><span>બાકી (Pending)</span><b id="cntPending">–</b></div>
+  </div>
+
+  <p class="note">અહીં દેખાતું પરિણામ Sheet માંથી આવે છે. લાઈવ ઓક્શનનું પરિણામ Sheet માં નોંધાય ત્યારે અહીં અપડેટ થશે. પેજ દર 30 સેકન્ડે આપમેળે Refresh થાય છે.<span id="updatedAt"></span></p>
+
+  <div class="panel active" id="panel-viewer">
+    <div class="card">
+      <h2>Viewer — ખેલાડી શોધો</h2>
+      <div class="search-row">
+        <input id="viewerSearch" type="search" autocomplete="off"
+          placeholder="ખેલાડીનો નંબર કે નામ લખો — ટીમ અને પોઈન્ટ્સ દેખાશે…" aria-label="ખેલાડી શોધો" />
+      </div>
+      <div id="viewerResults"><p class="empty">ખેલાડીનો નંબર કે નામ લખો, એની ટીમ અને પોઈન્ટ્સ અહીં દેખાશે.</p></div>
+    </div>
+
+    <div class="card">
+      <h2>તાજેતરના પરિણામો (Sold / Unsold)</h2>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>#</th><th>ખેલાડીનું નામ</th><th>સ્ટેટસ</th><th>ટીમ</th><th class="num">પોઈન્ટ્સ</th></tr></thead>
+          <tbody id="recentBody"><tr><td colspan="5" class="empty">લોડ થઈ રહ્યું છે…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-squads">
+    <div class="card">
+      <h2>ટીમવાર યાદી (Squads)</h2>
+      <div class="squad-grid" id="squads"></div>
+    </div>
+  </div>
+
+  <footer>APL 9 (2027) — શ્રી આંજણા યુવક મંડળ, નવસારી</footer>
+</div>
+
+<script>
+/* =====================================================================
+   APL Viewer — ફક્ત જોવા માટે. આ ફાઇલમાં ઓક્શન બદલવાનો કોઈ કોડ નથી.
+   ===================================================================== */
+var SHEET_URL = "https://docs.google.com/spreadsheets/d/1-Xhm4lN74X6MCHvW0l_UEKh0ehGybnbXCQTc1R_b4Gk/edit";
+var SETTINGS = {
+  pursePerTeam: 100000,
+  basePrice: 1000,
+  minPlayersPerTeam: 12,
+  maxPlayersPerTeam: 15
+};
+var DEMO_TEAMS = ["Demo Team 1","Demo Team 2","Demo Team 3","Demo Team 4"];
+var DEMO_PLAYERS = [
+  {name:"Demo Player 1",village:"Demo Gaam",role:"Batsman"},
+  {name:"Demo Player 2",village:"Demo Gaam",role:"Bowler"},
+  {name:"Demo Player 3",village:"Demo Gaam",role:"All-Rounder"},
+  {name:"Demo Player 4",village:"Demo Gaam",role:"Wicket Keeper"}
+];
+
+var DATA = { source:"loading", teams:[], players:[] };
+var activeTab = "viewer";
+var loadingSheet = false;
+
+var $ = function(id){ return document.getElementById(id); };
+function fmt(n){ return Number(n||0).toLocaleString("en-IN"); }
+function esc(t){ return String(t==null?"":t).replace(/&/g,"&amp;")
+  .replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function normText(t){ return String(t==null?"":t).trim().replace(/\s+/g," ").toLowerCase(); }
+
+function teamById(id){
+  for(var i=0;i<DATA.teams.length;i++) if(DATA.teams[i].id===id) return DATA.teams[i];
+  return null;
+}
+function teamName(id){ var t=teamById(id); return t?t.name:""; }
+function isIconSold(p){
+  return !!(p && p.icon && p.base.status==="sold" && !Number(p.base.price));
+}
+function statusLabel(p){
+  if(isIconSold(p)) return "ICON";
+  return p.base.status.toUpperCase();
+}
+function statusClass(p){
+  if(isIconSold(p)) return "st-icon";
+  return p.base.status==="sold" ? "st-sold"
+    : p.base.status==="unsold" ? "st-unsold" : "st-pending";
+}
+function pillClass(p){
+  if(isIconSold(p)) return "icon";
+  return p.base.status==="sold" ? "sold"
+    : p.base.status==="unsold" ? "unsold" : "";
+}
+function resultLine(p){
+  if(isIconSold(p)) return "ICON ખેલાડી — " + teamName(p.base.teamId);
+  if(p.base.status==="sold")
+    return teamName(p.base.teamId) + " — " + fmt(p.base.price) + " પોઈન્ટ્સ";
+  if(p.base.status==="unsold") return "અનસોલ્ડ (Unsold)";
+  return "હજુ બોલી બાકી છે (Pending)";
+}
+function initials(name){
+  var parts=String(name||"").trim().split(/\s+/);
+  var s="";
+  for(var i=0;i<parts.length && s.length<2;i++) if(parts[i]) s+=parts[i].charAt(0);
+  return s.toUpperCase() || "?";
+}
+
+function teamStats(teamId){
+  var count=0, spent=0;
+  DATA.players.forEach(function(p){
+    if(p.base.status==="sold" && p.base.teamId===teamId){
+      count++; spent+=Number(p.base.price)||0;
+    }
+  });
+  return {count:count, spent:spent, purse:SETTINGS.pursePerTeam-spent,
+    needToMin:Math.max(0,SETTINGS.minPlayersPerTeam-count)};
+}
+function minLineText(st){
+  if(st.needToMin>0)
+    return "ઓછામાં ઓછા 12 સુધી હજુ "+st.needToMin+" ખેલાડી જોઈએ.";
+  return "ઓછામાં ઓછા 12 પૂરા ✓"+
+    (st.count>=SETTINGS.maxPlayersPerTeam ? " · સ્ક્વોડ ફુલ (15)" : "");
+}
+
+/* ---------- Demo data (Sheet ન મળે ત્યારે, લેબલ સાથે) ---------- */
+function demoData(){
+  var teams=DEMO_TEAMS.map(function(name,i){ return {id:"D"+(i+1),name:name}; });
+  var players=DEMO_PLAYERS.map(function(p){
+    return {name:p.name,village:p.village,role:p.role,photo:"",icon:false,
+      formTeam:"",base:{status:"pending",teamId:"",price:0}};
+  });
+  return {teams:teams,players:players};
+}
+
+/* ---------- Google Sheet (ફક્ત વાંચન) ---------- */
+function sheetId(){
+  var m=String(SHEET_URL||"").match(/\/spreadsheets\/d\/([-\w]+)/);
+  return m?m[1]:"";
+}
+/* ફક્ત A-E, G-K કૉલમ — F (મોબાઈલ નંબર) માંગવામાં જ આવતો નથી */
+var SHEET_QUERY="select A,B,C,D,E,G,H,I,J,K";
+function loadSheetJsonp(onOk,onErr){
+  var id=sheetId(); if(!id) return onErr(new Error("sheet link nathi"));
+  var cb="aplViewerCb_"+Date.now()+"_"+Math.floor(Math.random()*1e6);
+  var script=document.createElement("script");
+  var done=false;
+  var timer=setTimeout(function(){ finish(new Error("timeout")); },20000);
+  function finish(err,data){
+    if(done) return; done=true;
+    clearTimeout(timer);
+    try{ delete window[cb]; }catch(e){ window[cb]=undefined; }
+    if(script.parentNode) script.parentNode.removeChild(script);
+    if(err) onErr(err); else onOk(data);
+  }
+  window[cb]=function(resp){
+    try{ finish(null,sheetToData(gvizToRows(resp))); }
+    catch(e){ finish(e); }
+  };
+  script.onerror=function(){ finish(new Error("script load fail")); };
+  script.src="https://docs.google.com/spreadsheets/d/"+id+
+    "/gviz/tq?tqx="+encodeURIComponent("out:json;responseHandler:"+cb)+
+    "&tq="+encodeURIComponent(SHEET_QUERY)+"&_="+Date.now();
+  document.head.appendChild(script);
+}
+function gvizToRows(resp){
+  if(!resp||resp.status!=="ok"||!resp.table)
+    throw new Error("sheet javab barabar nathi");
+  var rows=[resp.table.cols.map(function(c){ return c&&c.label?c.label:""; })];
+  (resp.table.rows||[]).forEach(function(r){
+    rows.push(((r&&r.c)||[]).map(function(cell){
+      if(!cell) return "";
+      if(cell.f!=null) return String(cell.f);
+      return cell.v!=null?String(cell.v):"";
+    }));
+  });
+  return rows;
+}
+function driveThumb(url){
+  url=String(url||"").trim(); if(!url) return "";
+  var m=url.match(/\/file\/d\/([-\w]+)/)||url.match(/[?&]id=([-\w]+)/)||url.match(/\/d\/([-\w]+)/);
+  if(m) return "https://drive.google.com/thumbnail?id="+m[1]+"&sz=w800";
+  return /^https?:\/\//.test(url)?url:"";
+}
+function findCol(headers,words,fallback){
+  for(var i=0;i<headers.length;i++){
+    var h=String(headers[i]||"").toLowerCase();
+    for(var j=0;j<words.length;j++) if(h.indexOf(words[j])>=0) return i;
+  }
+  return fallback;
+}
+function sheetToData(rows){
+  if(!rows||rows.length<2) throw new Error("sheet khali");
+  var headers=rows[0];
+  var cFormTeam=findCol(headers,["ફોર્મમા","form team","team name","ટીમનું"],1);
+  var cName=findCol(headers,["full name","પૂરું નામ"],2);
+  var cVillage=findCol(headers,["village","ગામનું"],3);
+  var cRole=findCol(headers,["role","રોલ"],4);
+  /* પસંદ કરેલા કૉલમ A,B,C,D,E,G,H,I,J,K ક્રમમાં આવે છે (F નથી) */
+  var cPhoto=findCol(headers,["photo","ફોટો"],5);
+  var cIcon=findCol(headers,["આઈકોન","icon"],6);
+  var cStatus=findCol(headers,["status"],7);
+  var cTeamId=findCol(headers,["team_id","team id"],8);
+  var cPoints=findCol(headers,["points","point"],9);
+  var players=[];
+  rows.slice(1).forEach(function(r){
+    var name=String(r[cName]||"").trim(); if(!name) return;
+    var iconRaw=String(r[cIcon]||"").trim();
+    var statusRaw=String(r[cStatus]||"").trim().toLowerCase();
+    var teamId=String(r[cTeamId]||"").replace(/[^\d]/g,"");
+    var price=Number(String(r[cPoints]||"").replace(/[^\d.-]/g,""))||0;
+    var icon=iconRaw==="હા"||/^(yes|true|1|icon)$/i.test(iconRaw)||statusRaw==="icon";
+    var base;
+    if((statusRaw==="icon"||statusRaw==="sold")&&teamId)
+      base={status:"sold",teamId:teamId,price:price};
+    else if(statusRaw==="unsold") base={status:"unsold",teamId:"",price:0};
+    else base={status:"pending",teamId:"",price:0};
+    players.push({name:name,village:String(r[cVillage]||"").trim(),
+      role:String(r[cRole]||"").trim(),photo:driveThumb(r[cPhoto]),
+      icon:icon,formTeam:String(r[cFormTeam]||"").trim(),base:base});
+  });
+  if(!players.length) throw new Error("player malya nahi");
+  var anchors={};
+  players.forEach(function(p){
+    if(!p.base.teamId) return;
+    if(p.icon||!(p.base.teamId in anchors)) anchors[p.base.teamId]=p.formTeam;
+  });
+  var teams=Object.keys(anchors).map(function(id){
+    var anchor=anchors[id]||"", name=anchor;
+    if(anchor){
+      var counts={},best=anchor,bestN=0;
+      players.forEach(function(p){
+        if(normText(p.formTeam)===normText(anchor)&&p.formTeam){
+          counts[p.formTeam]=(counts[p.formTeam]||0)+1;
+          if(counts[p.formTeam]>bestN){bestN=counts[p.formTeam];best=p.formTeam;}
+        }
+      });
+      name=best;
+    }
+    return {id:id,name:name||("Team "+id)};
+  });
+  if(!teams.length){
+    var seen={};
+    players.forEach(function(p){
+      if(p.formTeam&&!seen[normText(p.formTeam)]){
+        seen[normText(p.formTeam)]=true;
+        teams.push({id:"F"+(teams.length+1),name:p.formTeam});
+      }
+    });
+  }
+  teams.sort(function(a,b){
+    var na=Number(a.id),nb=Number(b.id);
+    if(!isNaN(na)&&!isNaN(nb)) return na-nb;
+    return a.name<b.name?-1:1;
+  });
+  return {teams:teams,players:players};
+}
+
+function setBadge(kind,text){
+  var b=$("dataBadge"); b.textContent=text;
+  b.className="data-badge"+(kind?" "+kind:"");
+}
+function loadSheet(){
+  if(loadingSheet) return;
+  loadingSheet=true;
+  var btn=$("refreshBtn");
+  btn.disabled=true; btn.textContent="🔄 લોડ થાય છે…";
+  loadSheetJsonp(function(d){
+    loadingSheet=false;
+    btn.disabled=false; btn.textContent="🔄 Refresh";
+    DATA={source:"sheet",teams:d.teams,players:d.players};
+    setBadge("ok","✓ Sheet જોડાયેલી છે — "+d.players.length+" ખેલાડી · "+d.teams.length+" ટીમ");
+    var now=new Date();
+    $("updatedAt").textContent=" છેલ્લું અપડેટ: "+
+      now.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",second:"2-digit"});
+    render();
+  },function(){
+    loadingSheet=false;
+    btn.disabled=false; btn.textContent="🔄 Refresh";
+    if(DATA.source!=="sheet"){
+      var d=demoData();
+      DATA={source:"demo",teams:d.teams,players:d.players};
+      setBadge("warn","DEMO DATA — Sheet લોડ થઈ શકી નથી");
+      render();
+    }else{
+      setBadge("warn","Sheet ફરી લોડ થઈ શકી નથી — જૂનું પરિણામ દેખાય છે");
+    }
+  });
+}
+
+/* ---------- Render (ફક્ત દેખાડવું) ---------- */
+function render(){
+  var sold=0,unsold=0,pending=0;
+  DATA.players.forEach(function(p){
+    if(p.base.status==="sold") sold++;
+    else if(p.base.status==="unsold") unsold++;
+    else pending++;
+  });
+  $("cntTotal").textContent=DATA.players.length;
+  $("cntSold").textContent=sold;
+  $("cntUnsold").textContent=unsold;
+  $("cntPending").textContent=pending;
+  renderViewer();
+  renderRecent();
+  renderSquads();
+}
+
+function playerCard(p,no){
+  var photoHtml = p.photo
+    ? '<img src="'+esc(p.photo)+'" alt="'+esc(p.name)+' નો ફોટો" '+
+      'onload="this.style.display=\'block\';this.nextElementSibling.style.display=\'none\'" '+
+      'onerror="this.remove()" /><div class="initials">'+esc(initials(p.name))+'</div>'
+    : '<div class="initials">'+esc(initials(p.name))+'</div>';
+  return '<div class="presult">'+
+    '<div class="pframe">'+photoHtml+'</div>'+
+    '<div class="pinfo">'+
+      '<span class="status-pill '+pillClass(p)+'">'+esc(statusLabel(p))+'</span>'+
+      '<h3>#'+no+' — '+esc(p.name)+'</h3>'+
+      '<div class="pmeta">ગામ: '+esc(p.village||"—")+' | રોલ: '+esc(p.role||"—")+'</div>'+
+      '<div class="presult-line">'+esc(resultLine(p))+'</div>'+
+    '</div></div>';
+}
+function renderViewer(){
+  var q=normText($("viewerSearch").value);
+  var box=$("viewerResults");
+  if(!q){
+    box.innerHTML='<p class="empty">ખેલાડીનો નંબર કે નામ લખો, એની ટીમ અને પોઈન્ટ્સ અહીં દેખાશે.</p>';
+    return;
+  }
+  var hits=[];
+  DATA.players.forEach(function(p,i){
+    if(String(i+1)===q || normText(p.name).indexOf(q)>=0) hits.push({p:p,no:i+1});
+  });
+  if(!hits.length){
+    box.innerHTML='<p class="empty">આ નંબર કે નામનો ખેલાડી મળ્યો નથી.</p>';
+    return;
+  }
+  var shown=hits.slice(0,12);
+  box.innerHTML=shown.map(function(h){ return playerCard(h.p,h.no); }).join("")+
+    (hits.length>shown.length
+      ? '<p class="count-line">કુલ '+hits.length+' ખેલાડી મળ્યા — નામ વધુ ચોક્કસ લખો.</p>' : "");
+}
+
+function renderRecent(){
+  var rows=[];
+  DATA.players.forEach(function(p,i){
+    if(p.base.status!=="pending") rows.push({p:p,no:i+1});
+  });
+  /* Sheet માં સમય નથી, એટલે યાદી ખેલાડી નંબરના ક્રમમાં */
+  $("recentBody").innerHTML = rows.length ? rows.map(function(h){
+    var p=h.p;
+    return '<tr>'+
+      '<td data-label="#">'+h.no+'</td>'+
+      '<td data-label="ખેલાડીનું નામ">'+esc(p.name)+'</td>'+
+      '<td data-label="સ્ટેટસ" class="'+statusClass(p)+'">'+esc(statusLabel(p))+'</td>'+
+      '<td data-label="ટીમ">'+esc(teamName(p.base.teamId)||"—")+'</td>'+
+      '<td data-label="પોઈન્ટ્સ" class="num">'+
+        (p.base.status==="sold" ? fmt(p.base.price) : "—")+'</td></tr>';
+  }).join("") : '<tr><td colspan="5" class="empty">હજુ કોઈ પરિણામ નથી.</td></tr>';
+}
+
+function renderSquads(){
+  $("squads").innerHTML=DATA.teams.map(function(t){
+    var st=teamStats(t.id);
+    var members=[];
+    DATA.players.forEach(function(p,i){
+      if(p.base.status==="sold" && p.base.teamId===t.id) members.push({p:p,no:i+1});
+    });
+    members.sort(function(a,b){ return (b.p.base.price||0)-(a.p.base.price||0); });
+    var list=members.length ? members.map(function(h){
+      var p=h.p, icon=isIconSold(p);
+      return '<li><span class="sq-name">#'+h.no+' '+esc(p.name)+
+        '<small>'+esc(p.village||"")+(p.role?" · "+esc(p.role):"")+'</small></span>'+
+        '<span class="sq-pts'+(icon?" icon":"")+'">'+
+        (icon?"ICON":fmt(p.base.price))+'</span></li>';
+    }).join("") : '<li><span class="sq-name">હજુ કોઈ ખેલાડી નથી</span></li>';
+    return '<div class="squad-card">'+
+      '<div class="squad-head"><h3>'+esc(t.name)+'</h3>'+
+      '<span class="cnt">'+st.count+'/'+SETTINGS.maxPlayersPerTeam+'</span></div>'+
+      '<div class="squad-sub"><span>ખર્ચ: '+fmt(st.spent)+'</span>'+
+      '<span>બાકી: '+fmt(st.purse)+'</span></div>'+
+      '<div class="squad-min'+(st.needToMin===0?" ok":"")+'">'+esc(minLineText(st))+'</div>'+
+      '<ul class="squad-list">'+list+'</ul></div>';
+  }).join("");
+}
+
+/* ---------- Tabs + શોધ + Refresh ---------- */
+document.querySelectorAll(".tab-btn[data-tab]").forEach(function(btn){
+  btn.addEventListener("click",function(){
+    activeTab=btn.getAttribute("data-tab");
+    document.querySelectorAll(".tab-btn[data-tab]").forEach(function(b){
+      var on=b===btn;
+      b.classList.toggle("active",on);
+      b.setAttribute("aria-selected",on?"true":"false");
+    });
+    $("panel-viewer").classList.toggle("active",activeTab==="viewer");
+    $("panel-squads").classList.toggle("active",activeTab==="squads");
+  });
+});
+$("viewerSearch").addEventListener("input",renderViewer);
+$("refreshBtn").addEventListener("click",loadSheet);
+
+loadSheet();
+setInterval(loadSheet,30000);
+</script>
+</body>
+</html>
