@@ -17,6 +17,9 @@
   નિયમ: દરેક ટીમમાં ઓછામાં ઓછા 12, વધુમાં વધુ 15 ખેલાડી.
   Sold/Unsold પરિણામ બ્રાઉઝરના localStorage માં સેવ થાય છે.
   Sheet લોડ ન થાય તો DEMO DATA દેખાશે.
+  Viewer-only link: URL ના છેડે ?view=viewer (અથવા #viewer) લગાવો —
+  તો ફક્ત Viewer અને ટીમવાર યાદી (Squads) દેખાશે, ઓક્શન ચલાવવાના
+  બટન નહીં દેખાય. વગર parameter ની link પર આખું dashboard ખૂલશે.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -59,6 +62,19 @@
   .tab-btn:hover{background:rgba(255,255,255,.28)}
   .tab-btn.active{background:#fff;color:var(--navy)}
   .tab-btn:disabled{opacity:.6;cursor:wait}
+  .tab-btn.copy-btn{font-size:14px;padding:10px 14px}
+  /* Viewer-only mode (?view=viewer / #viewer): operator controls chhupavo */
+  body.viewer-only .tab-btn[data-tab="live"],
+  body.viewer-only .tab-btn[data-tab="unsold"],
+  body.viewer-only #copyViewerBtn,
+  body.viewer-only #csvBtn,
+  body.viewer-only #csvBtn2{display:none !important}
+  body.viewer-only #panel-live,
+  body.viewer-only #panel-unsold{display:none !important}
+  .viewer-badge{display:none}
+  body.viewer-only .viewer-badge{display:inline-block;margin-top:6px;margin-left:6px;
+    padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;
+    background:rgba(255,255,255,.9);color:var(--navy)}
   .panel{display:none}
   .panel.active{display:block}
 
@@ -196,6 +212,74 @@
     .form-grid{grid-template-columns:1fr 1fr}
     .squad-grid{grid-template-columns:repeat(2,1fr)}
   }
+
+  /* ---------- Projector one-screen layout (desktop) ----------
+     Operator form (number/team/points/action) AND live stage
+     (photo + big name) banne ek j screen par, scroll karya vagar.
+     Upar no bhag nano: slim header, counters ni patti, nana
+     font/input/button, quick chips ek j harol ma. Stage ni unchai
+     screen ni unchai pramane (100dvh) gothvay chhe, etle 1366x768
+     ane 1920x1080 banne par form + stage sathe dekhay chhe.
+     Recent Actions niche (scroll pachhi) rahe chhe. */
+  @media (min-width:901px){
+    .wrap{padding:10px 16px 32px}
+    /* Header: ek j harol, nano */
+    .header-in{padding:6px 16px;flex-wrap:wrap;gap:6px 16px}
+    .header-left{display:flex;align-items:center;gap:10px;min-width:0}
+    .header-in h1{font-size:19px;white-space:nowrap}
+    .header-sub{display:none}
+    .data-badge{margin-top:0;font-size:11.5px;padding:2px 9px;white-space:nowrap}
+    body.viewer-only .viewer-badge{margin-top:0}
+    .tabs{gap:6px;flex-wrap:nowrap}
+    .tab-btn{padding:6px 12px;font-size:14px;min-height:34px;white-space:nowrap}
+    .tab-btn.copy-btn{font-size:12.5px;padding:6px 10px}
+    /* Counters: slim patti — label ane aankdo ek j harol ma */
+    .counters{gap:10px;margin:0 0 8px}
+    .counter{display:flex;align-items:baseline;gap:9px;padding:6px 14px;
+      border-left-width:4px}
+    .counter span{font-size:13px;white-space:nowrap}
+    .counter b{font-size:23px;line-height:1.15}
+    /* Cards nano padding */
+    .card{padding:11px 14px;margin-bottom:10px}
+    .card > h2{font-size:18px;margin-bottom:10px;padding-bottom:7px}
+    /* Form: nana font/input/button, chips ek harol ma */
+    .form-card{display:flow-root}
+    .form-grid{grid-template-columns:1.25fr 1.15fr .8fr 1.25fr;gap:12px}
+    .field label{font-size:13.5px;margin-bottom:3px;line-height:1.35}
+    .field input,.field select{padding:7px 10px;font-size:15px;min-height:38px}
+    .num-row input{font-size:17px}
+    .num-row .btn-navy{padding:7px 16px;font-size:15px;min-height:38px}
+    .helper{font-size:12px;margin-top:3px;min-height:15px;line-height:1.35;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    /* Projector par binjaruri helper lakhan chhupavo — jagya stage ne */
+    #stageHint,.helper.hide-compact{display:none}
+    .quick{flex-wrap:wrap;gap:5px;margin-top:6px}
+    .quick button{padding:4px 8px;font-size:12.5px;min-height:27px}
+    .actions{gap:7px;flex-wrap:nowrap}
+    .actions button{padding:9px 6px;font-size:14.5px;min-height:40px}
+    /* Message ane nana link ek j harol ma */
+    .msg{float:left;max-width:64%;margin-top:9px;min-height:18px;font-size:13.5px}
+    .form-foot{float:right;margin-top:7px;gap:4px 14px}
+    .link-btn{font-size:13px;padding:4px 2px}
+    /* Stage: photo screen ni bacheli unchai pramane, naam moto */
+    .stage-card > h2{display:none}
+    .stage-flex{gap:22px}
+    .photo-frame{flex:0 0 40%;max-width:600px;min-height:0;
+      height:clamp(240px,calc(100dvh - 292px),600px)}
+    .photo-frame img{max-height:none}
+    .initials{width:150px;height:150px;font-size:56px}
+    .stage-info{display:flex;flex-direction:column;padding-top:4px}
+    .status-pill{font-size:13px;padding:4px 14px;align-self:flex-start}
+    .stage-info h3{margin:10px 0 6px;font-size:clamp(30px,3.4vw,46px)}
+    .stage-meta{font-size:18px}
+    .stage-note{margin-top:10px;font-size:18px}
+    .stage-nav{margin-top:auto;padding-top:14px}
+    .stage-nav button{padding:7px 14px;min-height:36px;font-size:14.5px}
+  }
+  @media (min-width:1200px){
+    .header-in{flex-wrap:nowrap}
+    .quick{flex-wrap:nowrap}
+  }
   @media (max-width:760px){
     .wrap{padding:12px 12px 32px}
     .counters{grid-template-columns:1fr 1fr;gap:10px}
@@ -220,10 +304,11 @@
 
 <header>
   <div class="header-in">
-    <div>
+    <div class="header-left">
       <h1>🏏 APL 9 (2027) - લાઈવ ઓક્શન ડેશબોર્ડ</h1>
       <div class="header-sub">શ્રી આંજણા યુવક મંડળ, નવસારી | 15 ટીમો | 1,00,000 પોઈન્ટ્સ/ટીમ | Max 15 ખેલાડી</div>
       <span class="data-badge" id="dataBadge">Sheet લોડ થઈ રહી છે…</span>
+      <span class="viewer-badge">👁 Viewer — ફક્ત જોવા માટે</span>
     </div>
     <nav class="tabs" role="tablist" aria-label="ડેશબોર્ડ ટેબ">
       <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="live">લાઈવ ઓક્શન</button>
@@ -231,6 +316,7 @@
       <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="unsold">અનસોલ્ડ (Unsold)</button>
       <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="viewer">Viewer</button>
       <button class="tab-btn" type="button" id="refreshBtn">🔄 Refresh</button>
+      <button class="tab-btn copy-btn" type="button" id="copyViewerBtn">🔗 Viewer link copy karo</button>
     </nav>
   </div>
 </header>
@@ -248,7 +334,7 @@
   <!-- ================= લાઈવ ઓક્શન ================= -->
   <div class="panel active" id="panel-live">
 
-    <div class="card">
+    <div class="card form-card">
       <div class="form-grid">
         <div class="field">
           <label for="stageNumberInput">૧. ચીઠ્ઠી / ખેલાડી નંબર</label>
@@ -270,7 +356,7 @@
         <div class="field">
           <label for="bidInput">૩. બોલી પોઈન્ટ્સ (Sold Points)</label>
           <input type="number" id="bidInput" min="0" step="100" inputmode="numeric" placeholder="દા.ત. 5000" />
-          <div class="helper">Icon માટે 0 રહેશે</div>
+          <div class="helper hide-compact">Icon માટે 0 રહેશે</div>
         </div>
 
         <div class="field">
@@ -280,7 +366,7 @@
             <button class="btn-unsold" id="unsoldBtn" type="button">❌ અનસોલ્ડ</button>
             <button class="btn-undo" id="undoBtn" type="button">↩️ અનડુ</button>
           </div>
-          <div class="helper" id="undoHelper">હજુ કોઈ ફેરફાર નથી</div>
+          <div class="helper hide-compact" id="undoHelper">હજુ કોઈ ફેરફાર નથી</div>
         </div>
       </div>
       <div class="msg" id="msg" role="status"></div>
@@ -292,7 +378,7 @@
     </div>
 
     <!-- લાઈવ ખેલાડી સ્ટેજ -->
-    <div class="card">
+    <div class="card stage-card">
       <h2>લાઈવ ખેલાડી સ્ટેજ</h2>
       <div class="stage-flex">
         <div class="photo-frame">
@@ -436,6 +522,16 @@ var state = { overrides:{}, current:0, currentKey:"", teamId:"",
   bid:SETTINGS.basePrice, history:[], events:[] };
 var activeTab = "live";
 var loadingSheet = false;
+/* Viewer-only mode: ?view=viewer (અથવા #viewer) વાળી link પર ફક્ત
+   Viewer + Squads દેખાય; ઓક્શન ચલાવવાના બટન છુપાયેલા રહે. */
+var viewerOnly = false;
+function detectViewerOnly(){
+  try{
+    var v=new URLSearchParams(window.location.search).get("view");
+    if(v && /^(viewer|view|1|true)$/i.test(v.trim())) return true;
+  }catch(e){}
+  return /^#\/?viewer$/i.test(window.location.hash||"");
+}
 
 var $ = function(id){ return document.getElementById(id); };
 function fmt(n){ return Number(n||0).toLocaleString("en-IN"); }
@@ -790,6 +886,7 @@ function advance(){
   state.bid=SETTINGS.basePrice;
 }
 function doSold(){
+  if(viewerOnly) return;
   var i=state.current,p=DATA.players[i];
   if(!p) return setMsg("ડેટા લોડ થયા પછી પ્રયાસ કરો.",true);
   var teamId=state.teamId;
@@ -816,6 +913,7 @@ function doSold(){
   advance(); save(); render();
 }
 function doUnsold(){
+  if(viewerOnly) return;
   var i=state.current,p=DATA.players[i]; if(!p) return;
   pushHistory(p.name+" UNSOLD");
   state.overrides[p.key]={status:"unsold",teamId:"",price:0};
@@ -824,6 +922,7 @@ function doUnsold(){
   advance(); save(); render();
 }
 function doPending(){
+  if(viewerOnly) return;
   var i=state.current,p=DATA.players[i]; if(!p) return;
   pushHistory(p.name+" PENDING");
   state.overrides[p.key]={status:"pending",teamId:"",price:0};
@@ -831,6 +930,7 @@ function doPending(){
   save(); render();
 }
 function doUndo(){
+  if(viewerOnly) return;
   var h=state.history.pop(); if(!h) return;
   state.overrides=h.overrides; state.events=h.events||[];
   state.current=Math.min(h.current||0,Math.max(0,DATA.players.length-1));
@@ -839,6 +939,7 @@ function doUndo(){
   save(); render();
 }
 function downloadCSV(){
+  if(viewerOnly) return;
   var rows=[["No","Player","Village","Role","Status","Team","Points"]];
   DATA.players.forEach(function(p,i){
     var r=resultOf(i);
@@ -937,9 +1038,9 @@ function renderForm(){
   if(!DATA.teams.length){ helper.textContent="—"; helper.className="helper"; }
   else{
     var st=teamStats(state.teamId);
-    helper.textContent="બાકી: "+fmt(st.purse)+" | ખેલાડી: "+st.count+"/"+
-      SETTINGS.maxPlayersPerTeam+" | Max: "+fmt(st.maxBid)+
-      (st.needToMin>0?" | 12 સુધી "+st.needToMin+" બાકી":" | 12 પૂરા ✓");
+    helper.textContent="બાકી "+fmt(st.purse)+" · ખેલાડી "+st.count+"/"+
+      SETTINGS.maxPlayersPerTeam+" · Max "+fmt(st.maxBid)+
+      (st.needToMin>0?" · 12 સુધી "+st.needToMin+" બાકી":" · 12 પૂરા ✓");
     helper.className="helper"+(st.canReachMin?"":" warn");
     if(!st.canReachMin)
       helper.textContent+=" · ⚠ પર્સ ઓછું છે";
@@ -1140,6 +1241,7 @@ function render(){
 function setTab(name,scroll){
   var map={auction:"live",live:"live",squads:"squads",unsold:"unsold",viewer:"viewer"};
   name=map[name]||"live";
+  if(viewerOnly && name!=="viewer" && name!=="squads") name="viewer";
   activeTab=name;
   document.querySelectorAll(".tab-btn[data-tab]").forEach(function(b){
     var on=b.getAttribute("data-tab")===name;
@@ -1185,6 +1287,27 @@ $("unsoldBtn").addEventListener("click",doUnsold);
 $("pendingBtn").addEventListener("click",doPending);
 $("undoBtn").addEventListener("click",doUndo);
 $("refreshBtn").addEventListener("click",function(){ loadSheet(true); });
+/* Viewer link copy: આ જ page નું URL + ?view=viewer */
+$("copyViewerBtn").addEventListener("click",function(){
+  var btn=this;
+  var link=window.location.origin+window.location.pathname+"?view=viewer";
+  function done(ok){
+    btn.textContent=ok?"✓ Viewer link copy thai gayu":"Copy na thayu — link: ?view=viewer";
+    setTimeout(function(){ btn.textContent="🔗 Viewer link copy karo"; },3000);
+  }
+  function fallback(){
+    try{
+      var ta=document.createElement("textarea");
+      ta.value=link; ta.style.position="fixed"; ta.style.opacity="0";
+      document.body.appendChild(ta); ta.select();
+      var ok=document.execCommand("copy");
+      ta.remove(); done(ok);
+    }catch(e){ done(false); }
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText)
+    navigator.clipboard.writeText(link).then(function(){done(true);},fallback);
+  else fallback();
+});
 $("csvBtn").addEventListener("click",downloadCSV);
 $("csvBtn2").addEventListener("click",downloadCSV);
 $("prevBtn").addEventListener("click",function(){ goTo(state.current-1); });
@@ -1246,10 +1369,20 @@ document.addEventListener("keydown",function(e){
 
 /* ---------- Start ---------- */
 load();
+viewerOnly=detectViewerOnly();
+if(viewerOnly) document.body.classList.add("viewer-only");
 try{
   var params=new URLSearchParams(window.location.search);
-  setTab(params.get("tab")||params.get("view")||"live",false);
-}catch(e){ setTab("live",false); }
+  if(viewerOnly) setTab("viewer",false);
+  else setTab(params.get("tab")||"live",false);
+}catch(e){ setTab(viewerOnly?"viewer":"live",false); }
+window.addEventListener("hashchange",function(){
+  if(!viewerOnly&&detectViewerOnly()){
+    viewerOnly=true;
+    document.body.classList.add("viewer-only");
+    setTab("viewer",false);
+  }
+});
 render();
 loadSheet(false);
 </script>
